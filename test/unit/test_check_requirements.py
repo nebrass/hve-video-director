@@ -700,7 +700,7 @@ fi''')
         self.assertIn("fix unavailable or failed", result.stdout + result.stderr)
         self.assertEqual(
             self.log.read_text(encoding="utf-8").splitlines(),
-            [f"{shell_path(ROOT / 'scripts/ecosystem.py')} --recover"],
+            [f"{SCRIPT.with_name('ecosystem.py').as_posix()} --recover"],
         )
         self.assertEqual((home / "hyperframes/SKILL.md").read_text(), "# hyperframes\n")
 
