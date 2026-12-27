@@ -9,6 +9,11 @@ This repo **is an agent skill** (`hve-video-director`) that runs on both **Claud
 The renderer is **HyperFrames** (HTML + GSAP, rendered via headless Chromium). React/Remotion are no longer used.
 
 **Prompt-driven requests.** A new request determines subject, scenario, detail, and result.
+`workflows/blender.md` and `scripts/render_blender.py` are optional after consent (ADR-012).
+Blender manufactures silent illustration inputs, never real capture evidence or the film.
+Keep `bpy` in the trusted builder, the brief unchanged, and `.hve/blender.json` private.
+Review upstream source and adapter changes before refreshing `compat/blender/sources.json`
+with `python3 test/pin_blender.py <execution-tree> <camera-tree>` at the recorded commits.
 For engineering or business videos, load `workflows/research.md` and `reasoning/narratives.md`
 on demand. Narrative intent is not a mode. The optional private `.hve/research.json` is
 maintained by `scripts/research.py`; `scripts/read_source.py` reads one selected export or Git

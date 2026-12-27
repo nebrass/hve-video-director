@@ -125,7 +125,7 @@ Never infer an override from a vague preference; only an explicit instruction qu
 
 | Budget | Limit | How it is checked |
 |---|---|---|
-| **Hero beats** | ≤ 3 frames in the film | count frames whose `runtime:` is `three`, `html-in-canvas`, or `typegpu`. Over budget → keep the highest story-leverage frames, degrade the rest to their Tier-A camera expression and say so. Origin: `HTML_IN_CANVAS` — the contrast between flat beats and hero beats *is* the storytelling |
+| **Hero beats** | ≤ 3 frames in the film | count frames whose `runtime:` is `three`, `html-in-canvas`, or `typegpu`. Include Blender-produced frames once even when the player is GSAP. Over budget → keep the highest story-leverage frames, degrade the rest to their Tier-A camera expression and say so. Origin: `HTML_IN_CANVAS` — the contrast between flat beats and hero beats *is* the storytelling |
 | **Transitions** | 1 primary style + ≤ 2 accents across the film | transition energy follows the `energy:` curve between adjacent frames; `SEAM_LAW` governs the handoff |
 | **Emphasis** | 1 emphasis device per frame | more than one device competing in a frame splits attention |
 | **Marker highlight** | 1 per film | the drawn-marker device is a single reserved moment (`MARKER_PATTERNS`) |

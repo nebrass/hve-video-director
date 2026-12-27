@@ -147,6 +147,9 @@ For a clip scene the window is footage-derived (Phase 4), not VO-derived: fit th
 window, never stretch the clip. **Clip-own audio is opt-in** — default `clip_audio: none` (clips
 muted, only `voiceover-with-music.mp3` plays); a frame that sets `clip_audio: <volume>` gets its
 sound mixed in with the VO ducked under it (Step 5.3a).
+Generated Blender clips are always silent. For these clips replace the generic retime option
+below with a return to storyboard approval and rerender; never extend only the HTML duration.
+Before export repeat `require phase-4` and inspect changed seams and captions.
 
 ### Prepare the canonical timing assembler
 

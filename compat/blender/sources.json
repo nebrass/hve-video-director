@@ -1,0 +1,41 @@
+{
+  "adapters": {
+    "build.py": "6919bdfeff7dfd01517f1fe421e9c8b06c366904fc5cc35d8901cd620520cc53",
+    "camera.py": "1423394163597ff33598ee8e275bc3a8cd98f779bbaba559796e1b6c50190aaf",
+    "contract.py": "4446559ab70f98cc1f35cbc6d321e217596d3aedd0b7f87221b40f08e7ce6466",
+    "local.py": "0b6749abf67e8d8e58225f34e277bbc4e01dd0ac16c9bf7458279d8d143a1b2d",
+    "studio.py": "13ce2785fbbc0d19e2e6c5086f41d9c55dacfdf9db963aee5f11d9527a44d465"
+  },
+  "sources": [
+    {
+      "adaptation": "studio.py, build.py, local.py: factory launcher, disk lights, explicit devices, evaluated bounds via Blender projection, complete failure list, per-frame atomic writes.",
+      "files": {
+        "LICENSE": "d81d0037e3a29a01ccfefaae420d5ba73e905cabf3995700e9075c7205c06cc5",
+        "shared/_bpyx.py": "625f34054e3888603230ee144815790190bd21153af5f38b5cd9f272c3c620a3",
+        "skills/blender-camera-framing/scripts/camera_frame.py": "792bfdd22378f8d0d023ea896463c29ad43f6a2e5744217c30a6fca2bce88ea7",
+        "skills/blender-core/scripts/run_in_blender.py": "e4100b1ea148bebaf0212b6cb23323cc6cca4e4c7b9bb743285929f7b2a25880",
+        "skills/blender-lighting-lookdev/scripts/turntable.py": "16b77de5d08290fa09d64fbda98dbe7551a97316b425d4b13eb91b54253d63f3",
+        "skills/blender-rendering/scripts/render_batch.py": "edbe076f35ba8cacaee059df076136cb5c0ff90e6df817c997441daa9754627b"
+      },
+      "notice": "EL4CTEO.LICENSE",
+      "repository": "EL4CTEO/blender-skills",
+      "revision": "d26a1324ab74b5e1b952b1f7d5e776231d3aae8e"
+    },
+    {
+      "adaptation": "camera.py: horizontal sensor framing, pivot/dolly hierarchy, parallax-to-hero and staggered explosion scaled to the slot. Native key insertion, no legacy F-curves.",
+      "files": {
+        "LICENSE": "d68bca889b00b7cd5c718d7b1f0d816547ae9a23175fa4360b2e14b72cbbebdb",
+        "references/camera-moves.md": "4cd0140a70bea05356968e3fb72580ce9e28815d43f3cdacf58e3805a565103d",
+        "references/cinematography.md": "47de858cbdf90aebe5913e6e7950fbe06f6a846352eecdaab37d300f8875879e",
+        "references/motion-principles.md": "de0b3f749fa97e1647fe7ffae5f2061896ac8d47e0271dc2a1b448f6e5e2e4b3",
+        "scripts/anim_lib.py": "96d54e1dfd908cd54f3676f08a781a854cc42a02f7d3f77c4bdabc78a05ada4f",
+        "scripts/recipes/exploded_view.py": "71bf1a149390aa7eb3bb1d413acdd1a92cd9fe2ae3c9cc23f9aac53e2ce1cb25",
+        "scripts/recipes/hero_reveal.py": "1d6fd5adbc79c2e155c1912c52dc44c64fd9f0b16a678bae4c8e59e016dca2c5"
+      },
+      "notice": "DisturbedMediaGroup.LICENSE",
+      "repository": "DisturbedMediaGroup/claude-animation-skill",
+      "revision": "f7db48fb1ff26da363f0f3359834bf2d35915e32"
+    }
+  ],
+  "version": 1
+}

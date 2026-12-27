@@ -540,6 +540,34 @@ a narrower export. The checker verifies selected CSV values and signed arithmeti
 separate evidence for implementation, merge, deployment and measurement, and reports unresolved
 scenario evidence at the relevant phase. It cannot decide whether a source was classified correctly.
 
+## Optional Blender footage
+
+Ask for the result, for example `/hve-video-director Explain this architecture. Use Blender
+locally for the exploded replica view only. Keep the request path in 2D.` Or say
+`Create a tutorial with real screen captures and no Blender.` Most videos need no Blender
+question. The director offers justified shots after the visual ceiling, never during setup.
+No approval means no device checks. `flat` bars new 3D generation. Supplied movies still work.
+
+Blender produces editable illustration footage, not authentic UI evidence. HyperFrames
+still renders the film. [Shot controls and recovery](workflows/blender.md) cover the private
+decision, motion drafts, approved time limits and final publication. The two small adapted
+helpers retain [pinned sources and MIT notices](compat/blender/); Blender itself is not bundled.
+The tested local build is Blender 5.0.1 on Apple Silicon. Device availability, including
+headless EEVEE, is measured per target. A host without a working runtime can use the normal
+HyperFrames path without changing any other choice.
+
+For a **synthetic, silent** 12 s study with the CLI and verified GSAP from
+[development checks](#synthetic-visual-proof), use a new directory:
+
+```bash
+HYPERFRAMES_NO_TELEMETRY=1 python3 -B test/preview_blender.py "$scratch/shots" \
+  --gsap "$scratch/gsap.min.js" --blender "$BLENDER" --backend EEVEE
+```
+
+Omit `--blender` for the flat proof alone. Inspect `flat/` and `film/` for `preview.mp4`
+and `contact.png`, and `private/` for editable scenes, audit samples and provenance.
+No approvals, production narration or cloud credentials are involved.
+
 ## Languages
 
 Language choices come from the **actual generation provider/model's current capabilities**, not

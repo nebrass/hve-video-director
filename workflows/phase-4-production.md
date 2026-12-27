@@ -223,10 +223,12 @@ every sampled timestamp.
   marked dead air.
 - Overlays on a clip scene (captions, punch-in zoom, cursor emphasis) are keyed to
   **footage timecodes**; if `speed` ≠ 1, remap those keys proportionally.
-- **Promo framing check (orchestrator-enforced):** when the confirmed `mode` is `promo`, every clip
+- **Promo framing check (orchestrator-enforced):** when the confirmed `mode` is `promo`, every real clip
   scene MUST use the device-frame wrapper — bare-edge footage is not allowed in
   promo. Verify by eye in `npx hyperframes snapshot` before advancing. (There is no
   programmatic gate; see spec §5.5/§14.)
+  Only generated Blender illustrations are exempt; keep them full bleed. Check their decoded
+  outgoing handles, label positions and actual motion across the cut per `workflows/blender.md`.
 - **Legibility check (orchestrator-enforced, spec §7.2a):** narrative-critical UI text in footage must read ≥24px effective in the rendered frame. If raw capture is below that, add a footage-time punch-in on the `.clip-frame` wrapper (see `patterns/visual-patterns.md` § Camera Moves on Stills — the "When footage text is too small" subsection). Verify by eye in `npx hyperframes snapshot . --at <focal-t>`; there is no programmatic gate.
 - **Segment cap (spec §7.2b, orchestrator-enforced):** no continuous instructional run exceeds ~90s without an authored recap beat. Insert a `scenes/NN-recap.html` (from `templates/scene-recap.html`) listing the steps just covered, then resume. Self-police; no programmatic gate.
 

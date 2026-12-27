@@ -14,6 +14,9 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
+  per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.
+
 - Optional mixed-source engineering and executive research, scoped offline export readers,
   private claim-to-frame traceability and targeted evidence review on resume. No new Creative
   Brief fields, modes or storyboard keys.

@@ -185,6 +185,10 @@ font sizes, transition styles, or transition durations that aren't also document
 
 ## Step 3.2: Plan the scenes — registry first
 
+For approved Blender drafts reconcile design and layout per `workflows/blender.md`.
+The director renders and verifies finals **before Step 3.3**. A builder receives the
+verified clip path and approved overlay direction only, no Blender job or private inputs.
+
 Every storyboard frame becomes one **standalone HTML file** under `scenes/`, loaded as a
 sub-composition by the Phase 4 root `index.html`. This step decides *what* each scene is and which
 starting point it uses; Steps 3.3–3.4 build them from packets.
@@ -409,7 +413,11 @@ green. And **never animate the
 `templates/scene-clip.html` as the starting point (`templates/scene-terminal-clip.html` for
 asciinema/agg terminal footage).
 
-**Mandatory brand treatments** (so footage reads premium, not raw): device/browser frame +
+**Generated illustration exception:** for `capture: blender` use the same timed clip
+contract, muted and full bleed, without browser chrome, mock cursor or a second grade.
+Keep overlays in HyperFrames; no Blender footage counts toward the real-product gate.
+
+**Mandatory brand treatments for real footage** (so footage reads premium, not raw): device/browser frame +
 drop shadow, a vignette toward the brand canvas, a hidden OS cursor replaced by a brand-styled
 pointer with a click pulse, and a color-grade toward the active design system's tokens. The
 `<video>` stays muted; clip-own audio, if enabled, is mixed separately in Phase 5 Step 5.3a.

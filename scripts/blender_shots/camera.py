@@ -1,0 +1,64 @@
+"""DisturbedMediaGroup rig, framing and stagger adaptations. See compat/blender."""
+
+from math import radians
+
+
+def distance(width, height, lens, aspect, safe):
+    left, bottom, right, top = safe
+    return lens / 36 * max(width / (right - left), height * aspect / (top - bottom))
+
+
+def key(owner, field, frame, value):
+    setattr(owner, field, value)
+    if not owner.keyframe_insert(data_path=field, frame=frame):
+        raise ValueError(f"could not key {field}")
+
+
+def animate(bpy, scene, parts, spec, margin=1, intrusion=False):
+    def place(name, data=None):
+        obj = bpy.data.objects.new(name, data)
+        scene.collection.objects.link(obj)
+        return obj
+
+    end = spec["motion_frames"]
+    start = 1 + spec["offset"]
+    span = end - start
+    if span < 2:
+        raise ValueError("camera motion needs at least three visible source frames")
+    safe = spec["safe"]
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    panel = spec["preset"] == "dashboard"
+    lens = 52 if panel else 42
+    pivot = place("Orbit")
+    dolly = place("Dolly")
+    dolly.parent = pivot
+    cam = place("Camera", bpy.data.cameras.new("Lens"))
+    cam.parent = dolly
+    cam.data.sensor_fit = "HORIZONTAL"
+    cam.data.sensor_width = 36
+    cam.data.shift_x = (1 - safe[0] - safe[2]) / 2
+    cam.data.shift_y = (1 - safe[1] - safe[3]) / (2 * aspect)
+    cam.rotation_euler.x = radians(90)
+    scene.camera = cam
+    d = distance(7.4 if panel else 10, 4.4 if panel else 6.4, lens, aspect, safe) * margin
+    tilt = 0 if panel else radians(-27)
+    turn = radians(7 if panel else 23) if spec["move"] in ("arc", "exploded", "flight") else 0
+    slide = 0.42 if spec["move"] == "parallax" else 0
+    # Blender's native key insertion uses the active action slot, including on camera data.
+    for t in (0, .45, .86, 1):
+        frame = start + round(span * t)
+        remain = 1 - min(t / .86, 1)
+        key(pivot, "rotation_euler", frame, (tilt, 0, -turn * remain))
+        key(dolly, "location", frame, (slide * remain, -d * (1 + remain * (.65 if spec["move"] == "flight" else .18)), 0))
+        key(cam.data, "lens", frame, lens - 3 * remain)
+    if intrusion:
+        key(dolly, "location", start + round(span * .45), (-d * .6, -d, 0))
+    if spec["move"] == "exploded" or spec["preset"] == "architecture":
+        for i, part in enumerate(parts):
+            base = part.location.copy()
+            target = base.copy()
+            target.z += (i - (len(parts)-1) / 2) * (.85 if not panel else .08)
+            at = start + round(span * (.08 + .3 * i / len(parts)))
+            key(part, "location", at, base)
+            key(part, "location", at + max(1, round(span * .44)), target)
+    return d

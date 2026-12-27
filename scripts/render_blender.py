@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Optional illustration producer. Run from the installed director, not the source repo."""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from blender_shots.contract import decide, decision, require, verified
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project-dir", type=Path, required=True)
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name in ("enable", "decline", "approve"):
+        actions.add_parser(name).add_argument("--confirmed", action="store_true", required=True)
+    for name in ("probe", "render", "sample", "check"):
+        cmd = actions.add_parser(name)
+        if name != "probe":
+            cmd.add_argument("shot")
+            cmd.add_argument("--stage", choices=("draft", "final"), required=True)
+        if name != "check":
+            cmd.add_argument("--blender")
+    args = parser.parse_args()
+    project = args.project_dir.resolve(strict=True)
+    require(project.is_dir(), "expected a workspace")
+    if args.action in ("enable", "decline"):
+        choice = "enabled" if args.action == "enable" else "declined"
+        decide(project, choice)
+        return {"choice": choice}
+    require(decision(project)["choice"] in ("enabled", "approved"), "Blender not enabled")
+    from blender_shots.local import bound, candidates, current_job, probe, render
+    if args.action == "approve":
+        decide(project, "approved", json.load(sys.stdin), bound(project))
+        return {"approved": sorted(decision(project)["shots"])}
+    if args.action == "probe":
+        return probe(args.blender)
+    if args.action == "check":
+        task = current_job(project, args.shot, args.stage)
+        return {"verified": verified(project, args.shot, args.stage, task)}
+    paths = candidates(args.blender)
+    require(len(paths) == 1, "select one trusted --blender executable, or use the non-Blender treatment")
+    return render(project, args.shot, args.stage, paths[0], args.action == "sample")
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(), sort_keys=True))
+    except (OSError, ValueError, KeyError, RuntimeError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(f"Blender: {error}")

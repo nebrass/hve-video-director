@@ -136,6 +136,19 @@ def build_command(segments, output, fps, width, height):
     return cmd
 
 
+def sequence_command(directory, output, source_fps, frames):
+    """Numbered sRGB PNGs; establish the input clock before conversion to delivery CFR."""
+    return [
+        "ffmpeg", "-v", "error", "-xerror", "-nostdin", "-y",
+        "-framerate", str(source_fps), "-start_number", "1",
+        "-i", str(Path(directory) / "%06d.png"),
+        "-vf", f"fps={FPS}:round=up,scale=out_color_matrix=bt709:out_range=tv,setsar=1",
+        "-frames:v", str(frames), *ENCODE, *gop_flags(FPS),
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
+        "-color_range", "tv", "-an", str(output),
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Normalize/stitch capture(s) into a CFR30 H.264 clip.")

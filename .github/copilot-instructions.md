@@ -7,6 +7,9 @@ This repo **is an agent skill** (`hve-video-director`) that runs on both **GitHu
 The renderer is **HyperFrames** (HTML + GSAP, rendered via headless Chromium). React/Remotion are **not** used.
 
 **Request scope matters.** The prompt defines subject, scenario, depth, and expected result.
+Optional Blender shots (ADR-012) are illustration clips only. `workflows/blender.md`
+governs consent, draft and final checks through `scripts/render_blender.py`. No device
+discovery in setup or changes to the browser runtime vocabulary. Keep pins separate.
 For source-led requests `workflows/research.md` and `reasoning/narratives.md` guide the
 director, not workers. `scripts/read_source.py` reads one untrusted export or named Git blob;
 `scripts/research.py` checks evidence type, CSV values, frame mappings and optional requirements.
