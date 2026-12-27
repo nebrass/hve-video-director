@@ -88,9 +88,12 @@ def configure(bpy, scene, spec):
     prefs.compute_device_type = backend
     selected = [d for d in prefs.get_devices_for_type(backend)
                 if d.type == backend and getattr(d, "meets_driver_requirement", True)]
-    wanted = [selected[n].id for n in spec["devices"]]
+    wanted = [selected[n].id for n in spec["devices"] if n >= 0]
+    hybrid = -1 in spec["devices"]
     for device in prefs.devices:
-        device.use = device.type == backend and device.id in wanted
+        device.use = (device.type == backend and device.id in wanted) or (hybrid and device.type == "CPU")
+    if hybrid and not any(d.use and d.type == "CPU" for d in prefs.devices):
+        raise ValueError("requested hybrid rendering unavailable")
     if not wanted or not prefs.has_active_device():
         raise ValueError("requested accelerator not available; refusing CPU substitution")
     scene.cycles.device = "GPU"

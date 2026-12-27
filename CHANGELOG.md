@@ -14,6 +14,10 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Per-shot target grants with measured local, separate-process and configured SSH worker
+  selection, bounded free probes and fixed-price limits, unknown-submission reconciliation
+  and an explicit host-mediated procedure for suitable connected tools.
+
 - Portable illustration worker: idempotent job intake, bounded execution, status,
   cancellation, verified result import and job-owned cleanup without shared paths.
 

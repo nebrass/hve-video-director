@@ -54,3 +54,8 @@ python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
    task's generated media and keeps the operation record so a replay cannot rerun it.
    Remove transfer copies under the agreed policy. Report unresolved cleanup. Never
    stop a shared service or remove the entire spool.
+
+For a failed manual return, first confirm the exact task has stopped and been cleaned.
+Only then use `render_blender.py --project-dir "$PROJECT_DIR" retire layers --stage draft
+"$JOB_ID" --confirmed-stopped`. The previous clip survives but is not current. Automatic
+jobs use [target reconciliation](blender-targets.md), never manual retirement.

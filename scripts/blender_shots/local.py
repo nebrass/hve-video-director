@@ -106,13 +106,21 @@ def current_job(project, sid, stage):
 def begin(project, sid, stage):
     with locked(project):
         task = current_job(project, sid, stage)
+        pending = directory(project, sid, stage) / "pending.json"
+        if pending.exists():
+            require("quote" not in read(pending), "reconcile the connected job first")
         task["attempt"] = uuid.uuid4().hex
-        write(directory(project, sid, stage) / "pending.json", task)
+        write(pending, task)
         return task
 
 
 def check_attempt(project, sid, stage, task):
-    require(read(directory(project, sid, stage) / "pending.json") == task
+    folder = directory(project, sid, stage)
+    if "quote" in task:
+        grant = read(folder / "dispatch.json")
+        require(grant["state"] == "unknown" and grant["id"] == task["attempt"]
+                and grant["policy"]["expires"] > time.time(), "expired or revoked grant")
+    require(read(folder / "pending.json") == task
             and current_job(project, sid, stage)["key"] == task["key"], "revoked or superseded attempt")
 
 

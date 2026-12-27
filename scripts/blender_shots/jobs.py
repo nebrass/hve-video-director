@@ -19,8 +19,11 @@ def job_id(value):
 
 
 def order(task):
-    return {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
+    data = {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
             "seconds": task["seconds"]}
+    if "quote" in task:
+        data["quote"] = task["quote"]
+    return data
 
 
 def export(project, sid, stage, *, retry=False):
@@ -34,9 +37,27 @@ def export(project, sid, stage, *, retry=False):
     return order(task)
 
 
+def retire(project, sid, stage, identifier):
+    folder = directory(project, sid, stage)
+    with locked(project):
+        pending = folder / "pending.json"
+        task = read(pending)
+        require(task["attempt"] == job_id(identifier) and "quote" not in task,
+                "wrong manual attempt; connected jobs require target cleanup")
+        (folder / "accepted.json").unlink(missing_ok=True)
+        pending.replace(folder / f"retired-{identifier}.json")
+    return {"retired": identifier}
+
+
 def validate_order(data, limit):
-    require(isinstance(data, dict) and data.keys() == {"version", "id", "builder", "spec", "seconds"},
+    require(isinstance(data, dict) and data.keys() - {"quote"} == {"version", "id", "builder", "spec", "seconds"},
             "expected one procedural order without external assets")
+    if "quote" in data:
+        quote = data["quote"]
+        require(isinstance(quote, dict) and quote.keys() == {"environment", "cents", "expires"}
+                and isinstance(quote["environment"], str) and re.fullmatch("[0-9a-f]{64}", quote["environment"])
+                and type(quote["cents"]) is int and quote["cents"] >= 0 and type(quote["expires"]) is int,
+                "invalid worker quote")
     job_id(data["id"])
     require(data["version"] == 1 and data["builder"] == builder(), "incompatible worker package")
     require(type(data["seconds"]) is int and 1 <= data["seconds"] <= limit, "outside worker time budget")
@@ -75,7 +96,7 @@ def cancel(root, identifier):
     return status(root, identifier)
 
 
-def work(root, identifier, executable, limit, *, resume=False):
+def work(root, identifier, executable, limit, *, resume=False, cents=0):
     folder = own(root, job_id(identifier))
     with locked(folder / "execution"):
         with locked(folder):
@@ -87,6 +108,15 @@ def work(root, identifier, executable, limit, *, resume=False):
             require(state["state"] == "ready" or
                     (resume and state["state"] in ("running", "failed", "done")), "not runnable; check status")
             require(not (folder / "cancelled").exists(), "cancelled")
+            if "quote" in data:
+                from .targets import environment
+                quote = data["quote"]
+                require(quote["cents"] == cents and quote["expires"] > time.time(), "expired or changed price")
+                require(environment(executable, min(limit, data["seconds"]))["environment"] == quote["environment"],
+                        "worker hardware or runtime changed; remeasure")
+                state["remaining"] = min(state["remaining"], quote["expires"] - time.time())
+            else:
+                require(cents == 0, "manual jobs must be non-billable")
             if state["state"] == "running":
                 state["remaining"] -= max(0, time.time() - state["started"])
             require(0 < state["remaining"] <= data["seconds"], "operation runtime exhausted")

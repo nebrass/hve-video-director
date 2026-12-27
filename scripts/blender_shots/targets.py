@@ -1,0 +1,339 @@
+"""Authorized whole-shot selection and the worker-side measurement contract."""
+
+import json
+import math
+import os
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from . import jobs
+from .contract import (BACKENDS, PACKAGE, builder, canonical, directory, identity, locked,
+                       own, read, require, validate_spec, write)
+from .local import check_attempt, current_job, invoke, validate_audit
+
+
+OPERATIONS = ("capabilities", "measure", "submit", "run", "fetch", "status", "cancel", "cleanup")
+
+
+def environment(executable, timeout):
+    with tempfile.TemporaryDirectory() as tmp:
+        info = invoke(executable, Path(tmp), {"action": "probe"}, min(30, timeout))
+    details = dict(os=platform.system(), arch=platform.machine().lower(), cores=os.cpu_count(),
+                   builder=builder(), version=info["version"], build=info["build"], cycles=info["cycles"])
+    return dict(details, environment=identity(details), operations=list(OPERATIONS), protocol=1)
+
+
+def measure(executable, request, limit):
+    jobs.validate_order(request, limit)
+    require("quote" not in request, "a probe must not submit an order")
+    spec = request["spec"]
+    middle = max(1, spec["frames"] // 2)
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        report = invoke(executable, folder, dict(action="render", spec=spec, numbers=[middle, middle+1]),
+                        request["seconds"])
+        validate_audit(report, spec)
+        sizes = [(folder / f"{n:06}.png").stat().st_size for n in (middle, middle+1)]
+    first, warm = report["frame_seconds"]
+    return dict(activity="render-tested", active=report["active"], configured=report["configured"],
+                spec=identity(spec), seconds=warm, startup=max(0, time.monotonic()-started-warm*2),
+                bytes_per_frame=max(sizes), cold=first, version=report["version"])
+
+
+def validate_target(target):
+    require(isinstance(target, dict) and target.keys() == {"name", "transport", "queue_seconds", "mbps"},
+            "invalid target fields")
+    require(isinstance(target["name"], str) and re.fullmatch("[a-z][a-z0-9-]{0,47}", target["name"]),
+            "use a short host alias, not a URL, user or address")
+    require(target["transport"] in ("local", "process", "ssh"), "unsupported transport")
+    require(type(target["queue_seconds"]) is int and target["queue_seconds"] >= 0
+            and type(target["mbps"]) is int and target["mbps"] > 0, "need queue estimate and measured bandwidth")
+
+
+def validate_policy(policy):
+    require(isinstance(policy, dict) and policy.keys() == {
+        "targets", "backends", "multi_gpu", "hybrid", "local_only", "expires", "max_cents", "probe_seconds",
+    }, "invalid authorization fields")
+    require(all(type(policy[k]) is bool for k in ("multi_gpu", "hybrid", "local_only")), "invalid scope")
+    require(type(policy["expires"]) is int and policy["expires"] > time.time()
+            and type(policy["max_cents"]) is int and policy["max_cents"] >= 0
+            and type(policy["probe_seconds"]) is int and 1 <= policy["probe_seconds"] <= 300, "expired or invalid limits")
+    require(isinstance(policy["targets"], list) and 1 <= len(policy["targets"]) <= 12, "invalid target list")
+    require(isinstance(policy["backends"], list) and policy["backends"]
+            and all(b in BACKENDS for b in policy["backends"]), "invalid eligible backends")
+    names = set()
+    for target in policy["targets"]:
+        validate_target(target)
+        require(target["name"] not in names and (not policy["local_only"] or target["transport"] == "local"),
+                "duplicate or disallowed external target")
+        names.add(target["name"])
+
+
+def variants(spec, info, policy):
+    for backend in dict.fromkeys(policy["backends"]):
+        if (spec["backend"] == "EEVEE") != (backend == "EEVEE"):
+            continue  # never change the approved engine
+        if backend in ("CPU", "EEVEE"):
+            yield dict(spec, backend=backend, devices=[])
+            continue
+        indices = list(range(min(16, len(info["cycles"].get(backend, [])))))
+        groups = [[i] for i in indices]
+        if policy["multi_gpu"] and len(indices) > 1:
+            groups.append(indices)
+        for group in groups:
+            yield dict(spec, backend=backend, devices=group)
+            if policy["hybrid"] and len(group) < 16:
+                yield dict(spec, backend=backend, devices=group+[-1])
+
+
+def score(target, spec, info, sample, policy, seconds):
+    require(info["protocol"] == 1 and set(OPERATIONS) <= set(info["operations"]) and info["builder"] == builder(),
+            "worker lacks required capabilities")
+    require(sample["activity"] == "render-tested" and sample["spec"] == identity(spec)
+            and sample["version"] == info["version"], "unmeasured device or stale benchmark")
+    require(type(info["cents"]) is int and 0 <= info["cents"] <= policy["max_cents"], "outside cost envelope")
+    for key in ("startup", "seconds", "bytes_per_frame"):
+        value = sample[key]
+        require(type(value) in (int, float) and math.isfinite(value) and value >= 0, "invalid measurement")
+    require(sample["seconds"] > 0 and sample["bytes_per_frame"] > 0, "no measured work")
+    size = sample["bytes_per_frame"] * spec["frames"] + len(canonical(spec)) + 2_000_000
+    transfer = 0 if target["transport"] == "local" else size * 8 / (target["mbps"] * 1_000_000)
+    compute = sample["startup"] + sample["seconds"] * spec["frames"]
+    total = compute + transfer + target["queue_seconds"]
+    require(compute <= info["limit"] and total <= min(seconds, policy["expires"] - time.time()),
+            "estimate exceeds deadline")
+    return dict(target=target, spec=spec, sample=sample, info=info, compute=compute,
+                estimated_bytes=size, transfer=transfer, total=total, cents=info["cents"])
+
+
+def select(rows):
+    require(rows, "no eligible measured target; use the approved alternative or review limits")
+    fastest = min(row["total"] for row in rows)
+    comparable = [row for row in rows if row["total"] <= fastest * 1.05]
+    return min(comparable, key=lambda row: (row["target"]["transport"] != "local",
+                                             row["cents"], row["total"], row["target"]["name"]))
+
+
+class Transport:
+    """Fixed worker operations only. No user-supplied executable, path or command from a job."""
+
+    def __init__(self, target, project, binary=None, spool=None):
+        validate_target(target)
+        self.target = target
+        if target["transport"] == "ssh":
+            self.prefix = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                           "-o", "ForwardAgent=no", "--", target["name"], "hve-blender-worker"]
+        else:
+            if target["transport"] == "local":
+                root = own(project, ".hve/blender/spool")
+            else:
+                require(spool is not None and not spool.resolve().is_relative_to(project.resolve()),
+                        "separate worker needs its own --spool")
+                root = spool.resolve()
+            self.prefix = [sys.executable, "-B", str(PACKAGE.parent / "blender_worker.py"), "--root", str(root)]
+            if binary is not None:
+                self.prefix.extend(["--blender", str(binary.resolve(strict=True))])
+
+    def call(self, action, *, data=None, identifier=None, timeout=30, output=None, resume=False):
+        require(action in OPERATIONS, "unknown operation")
+        args = [*self.prefix, action]
+        if identifier is not None:
+            args.append(jobs.job_id(identifier))
+        if resume:
+            require(action == "run", "only run supports worker resume")
+            args.append("--resume")
+        require(timeout > 0, "target deadline elapsed")
+        proc = subprocess.run(args, input=canonical(data) if data is not None else b"",
+                              stdout=output if output is not None else subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=timeout, check=True)
+        if output is not None:
+            return None
+        response = json.loads(proc.stdout)
+        require(isinstance(response, dict), "invalid worker response")
+        return response
+
+
+def eligible(info, policy):
+    return (info.get("protocol") == 1 and info.get("builder") == builder()
+            and set(OPERATIONS) <= set(info.get("operations", []))
+            and isinstance(info.get("environment"), str) and re.fullmatch("[0-9a-f]{64}", info["environment"])
+            and type(info.get("limit")) is int and info["limit"] > 0
+            and type(info.get("cents")) is int and 0 <= info["cents"] <= policy["max_cents"])
+
+
+def plan(task, policy, connect, still_allowed=lambda: True):
+    validate_policy(policy)
+    deadline = min(time.time()+policy["probe_seconds"], policy["expires"])
+    rows, rejected = [], []
+    for target in policy["targets"]:
+        require(still_allowed(), "grant changed during discovery")
+        try:
+            transport = connect(target)
+            info = transport.call("capabilities", timeout=min(30, deadline-time.time()))
+            require(eligible(info, policy), "ineligible target")
+            info = {k: info[k] for k in ("protocol", "version", "operations", "builder", "cycles",
+                                         "environment", "limit", "cents", "os", "arch", "cores", "build") if k in info}
+            for spec in variants(task["spec"], info, policy):
+                require(still_allowed(), "grant changed during measurement")
+                try:
+                    budget = min(int(deadline-time.time()), info["limit"])
+                    require(budget > 0, "probe allowance exhausted")
+                    data = jobs.order(dict(task, spec=validate_spec(spec), seconds=budget, attempt=os.urandom(16).hex()))
+                    sample = transport.call("measure", data=data, timeout=budget)
+                    sample = {k: sample[k] for k in ("activity", "active", "spec", "configured", "seconds",
+                                                      "startup", "cold", "bytes_per_frame", "version") if k in sample}
+                    rows.append(score(target, spec, info, sample, policy, task["seconds"]))
+                except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+                    rejected.append([target["name"], spec["backend"], spec["devices"]])
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            rejected.append([target["name"], "unavailable"])
+    return {"measured": rows, "rejected": rejected, "selected": select(rows) if rows else None}
+
+
+def authorize(project, sid, stage, policy):
+    validate_policy(policy)
+    with locked(project):
+        task = current_job(project, sid, stage)
+        folder = directory(project, sid, stage)
+        require(not (folder / "pending.json").exists(), "reconcile the existing attempt first")
+        record = folder / "dispatch.json"
+        if record.exists():
+            require(read(record)["state"] in ("cleaned", "revoked"), "clean up or revoke the prior grant first")
+        grant = {"policy": policy, "key": task["key"], "state": "authorized", "id": os.urandom(16).hex()}
+        write(record, grant)
+        return grant
+
+
+def checked(project, sid, stage, grant):
+    require(grant["state"] not in ("revoked", "cleaned"), "authorization closed")
+    validate_policy(grant["policy"])
+    task = current_job(project, sid, stage)
+    require(grant["key"] == task["key"], "shot changed; re-authorize")
+    return task
+
+
+def reserve(project, sid, stage, grant):
+    folder = directory(project, sid, stage)
+    record = folder / "dispatch.json"
+    with locked(project):
+        require(read(record) == grant and grant["state"] == "measured", "grant already used or changed")
+        task = checked(project, sid, stage, grant)
+        selected = grant["plan"]["selected"]
+        require(selected is not None, "no eligible measured target; review the plan or choose a fallback")
+        target = selected["target"]
+        policy = grant["policy"]
+        require(target in policy["targets"] and selected["spec"] in variants(task["spec"], selected["info"], policy),
+                "target outside authorized scope")
+        row = score(target, selected["spec"], selected["info"], selected["sample"], policy, task["seconds"])
+        task.update(attempt=grant["id"], spec=row["spec"], seconds=min(task["seconds"], row["info"]["limit"]),
+                    quote=dict(environment=row["info"]["environment"], cents=row["cents"], expires=policy["expires"]))
+        require(not (folder / "pending.json").exists(), "another attempt is pending")
+        grant.update(state="unknown", target=target, receipt=identity(jobs.order(task)),
+                     reserved_cents=row["cents"])
+        # Persist the reservation and operation identity before the first submit.
+        write(folder / "pending.json", task)
+        write(record, grant)
+    return task
+
+
+def check_response(grant, response):
+    require(response.get("id") == grant["id"] and response.get("order") == grant["receipt"],
+            "wrong remote operation; reconcile before retry")
+    return response["state"]
+
+
+def control(project, sid, stage, action, connect):
+    folder = directory(project, sid, stage)
+    record = folder / "dispatch.json"
+    grant = read(record)
+    identifier = jobs.job_id(grant["id"])
+    if action in ("status", "cancel", "cleanup", "revoke"):
+        # Status and stopping an owned job must still work after expiry or creative revocation.
+        if "target" not in grant:
+            require(action in ("revoke", "status"), "no submission")
+            if action == "revoke":
+                with locked(project):
+                    require(read(record) == grant, "authorization changed")
+                    grant["state"] = "revoked"
+                    write(record, grant)
+            return {"id": identifier, "state": grant["state"]}
+        require(grant["target"] in grant["policy"]["targets"], "unknown target")
+        transport = connect(grant["target"])
+        op = "cancel" if action == "revoke" else action
+        if action == "revoke":
+            with locked(project):
+                require(read(record) == grant, "authorization changed")
+                grant["state"] = "revoked"
+                write(record, grant)
+        response = transport.call(op, identifier=identifier)
+        state = check_response(grant, response)
+        if action == "cleanup" and state == "cleaned":
+            with locked(project):
+                require(read(record)["id"] == identifier, "stale operation")
+                grant["state"] = state
+                write(record, grant)
+                pending = folder / "pending.json"
+                if pending.is_file() and read(pending)["attempt"] == identifier:
+                    # Keep a failed retake non-current, but allow a fresh grant.
+                    (folder / "accepted.json").unlink(missing_ok=True)
+                    pending.unlink()
+        return {"id": identifier, "state": state}
+
+    task = checked(project, sid, stage, grant)
+    if action in ("plan", "dispatch") and grant["state"] == "authorized":
+        with locked(project):
+            require(read(record) == grant, "grant changed")
+            grant["state"] = "measuring"
+            write(record, grant)
+        def still_allowed():
+            return read(record) == grant and checked(project, sid, stage, grant)["key"] == grant["key"]
+
+        ranking = plan(task, grant["policy"], connect, still_allowed)
+        with locked(project):
+            require(read(record) == grant, "grant changed during measurement")
+            checked(project, sid, stage, grant)
+            grant.update(state="measured", plan=ranking)
+            write(record, grant)
+    if action == "plan":
+        require(grant["state"] == "measured", "not ready; no automatic repeat probes")
+        return grant["plan"]
+    if action == "dispatch":
+        task = reserve(project, sid, stage, grant)
+        transport = connect(grant["target"])
+        check_attempt(project, sid, stage, task)
+        response = transport.call("submit", data=jobs.order(task))
+    else:
+        require(action == "resume" and grant["state"] == "unknown", "nothing to reconcile")
+        task = read(folder / "pending.json")
+        check_attempt(project, sid, stage, task)
+        transport = connect(grant["target"])
+        response = transport.call("status", identifier=identifier)
+    state = check_response(grant, response)
+    if state == "ready" or (state == "failed" and action == "resume"):
+        check_attempt(project, sid, stage, task)
+        require(read(record) == grant, "grant revoked before execution")
+        response = transport.call("run", identifier=identifier, timeout=task["seconds"] + 30,
+                                  resume=state == "failed")
+        state = check_response(grant, response)
+        if state == "done":
+            state = check_response(grant, transport.call("status", identifier=identifier))
+    if state != "done":
+        return {"id": identifier, "state": state}
+    check_attempt(project, sid, stage, task)
+    require(read(record) == grant, "grant revoked before retrieval")
+    with tempfile.TemporaryFile() as archive:
+        transport.call("fetch", identifier=identifier, output=archive,
+                       timeout=min(task["seconds"], grant["policy"]["expires"]-time.time()))
+        archive.seek(0)
+        seal = jobs.accept(project, sid, stage, archive)
+    with locked(project):
+        require(read(record) == grant, "grant changed; reconcile before cleanup")
+        grant["state"] = "accepted"
+        write(record, grant)
+    return {"id": identifier, "state": "accepted", "target": grant["target"]["name"], "seal": seal}

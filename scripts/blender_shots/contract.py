@@ -157,9 +157,10 @@ def validate_spec(spec):
     require(spec["move"] in ("push-in", "arc", "parallax", "flight", "exploded"), "unsupported camera intent")
     require(isinstance(spec["accent"], str) and re.fullmatch("[0-9a-fA-F]{6}", spec["accent"]), "expected RGB hex")
     require(spec["backend"] in BACKENDS and isinstance(spec["devices"], list)
-            and len(spec["devices"]) <= 16 and all(type(x) is int and 0 <= x <= 255 for x in spec["devices"])
+            and len(spec["devices"]) <= 16 and all(type(x) is int and -1 <= x <= 255 for x in spec["devices"])
             and len(set(spec["devices"])) == len(spec["devices"]), "invalid backend or device indices")
     require(bool(spec["devices"]) == (spec["backend"] not in ("CPU", "EEVEE")), "select exact GPU devices")
+    require(spec["devices"] != [-1], "hybrid CPU participation also needs a GPU")
     rect = spec["safe"]
     require(isinstance(rect, list) and len(rect) == 4 and all(type(v) in (int, float) and math.isfinite(v)
             and 0 <= v <= 1 for v in rect) and rect[0] < rect[2] and rect[1] < rect[3], "invalid shot bounds")

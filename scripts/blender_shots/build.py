@@ -120,6 +120,7 @@ def main(folder):
     request = read(folder / "request.json")
     if request["action"] == "probe":
         write(folder / "response.json", {"version": bpy.app.version_string, "cycles": studio.devices(bpy),
+                                        "build": bpy.app.build_hash.decode("ascii"),
                                         "blender": True, "activity": "enumerated"})
         return
     spec = validate_spec(request["spec"])
