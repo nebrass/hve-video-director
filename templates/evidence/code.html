@@ -1,0 +1,34 @@
+<template id="code-template">
+  <div data-composition-id="code" data-width="1920" data-height="1080">
+    <section class="study" id="walk">
+      <header><strong>CACHE STUDY &nbsp;/&nbsp; LOOKUP.PY</strong><span>ILLUSTRATION &nbsp; 02</span></header>
+      <h1>Zero is a valid hit.</h1>
+      <pre><span><em>async def</em> <strong>lookup</strong>(key):</span>
+<span>    hit = cache.<strong>get</strong>(key)</span>
+<span class="guard">    <em>if</em> hit <em>is not None</em>:</span>
+<span>        asyncio.<strong>create_task</strong>(audit(key))</span>
+<span class="return">        <em>return</em> hit</span>
+<span>    <em>return await</em> store.<strong>read</strong>(key)</span></pre>
+      <aside><strong>hit = 0</strong><div>Not missing.</div><div class="effect">Skip the store.</div></aside>
+      <footer><span>Merged change</span><em>Deployment unconfirmed</em></footer>
+    </section>
+    <style>
+      #walk pre { position:absolute; left:192px; top:357px; margin:0; font:39px/1.65 ui-monospace,monospace; }
+      #walk pre span { display:inline-block; padding:0 20px; border-left:5px solid transparent; }
+      #walk .guard, #walk .return { background:#1d4150; border-left-color:#68edca; }
+      #walk aside { position:absolute; top:444px; left:1320px; font-size:46px; line-height:1.6; }
+      #walk aside strong { font:600 60px ui-monospace,monospace; }
+    </style>
+  </div>
+  <script>
+    const tl = gsap.timeline({paused:true});
+    tl.fromTo("#walk pre", {opacity:0,y:18}, {opacity:1,y:0,duration:0.55,ease:"power2.out"}, 0.22)
+      .fromTo("#walk .guard", {backgroundColor:"transparent",borderLeftColor:"transparent"},
+        {backgroundColor:"#1d4150",borderLeftColor:"#68edca",duration:0.48}, 1.2)
+      .fromTo("#walk aside", {opacity:0,x:20}, {opacity:1,x:0,duration:0.42,ease:"power2.out"}, 2.4)
+      .fromTo("#walk .return", {backgroundColor:"transparent",borderLeftColor:"transparent"},
+        {backgroundColor:"#1d4150",borderLeftColor:"#68edca",duration:0.4}, 4)
+      .fromTo("#walk .effect", {opacity:0}, {opacity:1,duration:0.45}, 4.5);
+    window.__timelines.code = tl;
+  </script>
+</template>

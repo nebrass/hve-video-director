@@ -1917,6 +1917,23 @@ def current_status(
         and audio_state.get("fingerprint") == audio_fingerprint
     )
 
+    research = None
+    if (project_dir / ".hve/research.json").exists() or any(
+        "research" in s or "research_revision" in s for s in state["phases"].values()
+    ):
+        from research import status
+
+        try:
+            _, board = read_storyboard(project_dir)
+            frames = parse_storyboard(board)["frames"]
+            prior = state["phases"].get("phase-1", {}).get("research", {})
+            research = status(project_dir, prior, frames, board)
+            revision = state["phases"].get("phase-1", {}).get("research_revision", 0)
+            if type(revision) is not int or revision < 0:
+                raise ValueError("invalid research revision")
+            research["revision"] = revision + int(not revision or research["bindings"] != prior)
+        except (OSError, ValueError, ArithmeticError, BriefFormatError) as exc:
+            research = {"problems": [str(exc)], "bindings": {}, "affected_claims": [], "affected_frames": []}
     phase_status: dict[str, dict[str, Any]] = {}
     stale_phases = []
     for phase in PHASES:
@@ -1940,6 +1957,10 @@ def current_status(
             and stamp.get("stage") == expected_stage
             and stamp.get("fingerprint") == expected_fingerprint
             and stamp.get("revision") == expected_revision
+            and (research is None or (not stale_phases and not research["problems"]
+                                      and not research["pending"].get(phase)
+                                      and stamp.get("research_revision") == research["revision"]
+                                      and (phase != "phase-1" or stamp.get("research") == research["bindings"])))
         )
         phase_status[phase] = {
             "status": "fresh" if fresh else "stale",
@@ -1975,6 +1996,8 @@ def current_status(
         "stale_phases": stale_phases,
         "earliest_stale_phase": stale_phases[0] if stale_phases else None,
     }
+    if research is not None:
+        payload["research"] = research
     context = {
         "story_fingerprint": story_fingerprint or "",
         "audio_fingerprint": audio_fingerprint or "",
@@ -1995,6 +2018,8 @@ def emit(payload: dict[str, Any], as_json: bool, *, stream: Any = sys.stdout) ->
     )
     for error in payload.get("errors", []):
         print(f"- {error}", file=stream)
+    for problem in payload.get("research", {}).get("problems", []):
+        print(f"- Research: {problem}", file=stream)
     if payload.get("earliest_stale_phase"):
         print(
             "Earliest stale phase: " + payload["earliest_stale_phase"],
@@ -2579,11 +2604,13 @@ def audit_frame(
     # tag, while `motion: —` is *truthy*, so a frame carrying it and no `blueprint:` slid
     # past the presence test below. Normalize once, here, so every check downstream sees
     # the same thing — the alternative is special-casing the dash per key and missing one.
-    extra = {
-        name: ("" if str(value).strip() in EMPTY_MARKERS else value)
-        for name, value in raw_extra.items()
-    }
-    dashed = sorted(n for n in raw_extra if str(raw_extra[n]).strip() in EMPTY_MARKERS)
+    # "none" is an explicit capture, clip audio or replay-pointer choice, not a placeholder.
+    dashed = sorted(
+        name for name, value in raw_extra.items()
+        if str(value).strip() in EMPTY_MARKERS
+        and not (name in {"capture", "clip_audio", "replay_pointer"} and str(value).strip() == "none")
+    )
+    extra = {name: "" if name in dashed else value for name, value in raw_extra.items()}
     directed = str(extra.get("user_directed", "")).strip().lower() == "true"
 
     for name in dashed:
@@ -3177,6 +3204,16 @@ def command_stamp(project_dir: Path, phase: str, as_json: bool) -> int:
             "revision": revision,
             "stamped_at": now_utc(),
         }
+        if "research" in payload:
+            research = payload["research"]
+            issues = research["problems"] + research.get("pending", {}).get(phase, [])
+            if issues:
+                emit(error_payload("; ".join(issues)), as_json,
+                     stream=sys.stdout if as_json else sys.stderr)
+                return 1
+            if phase == "phase-1":
+                state["phases"][phase]["research"] = research["bindings"]
+            state["phases"][phase]["research_revision"] = research["revision"]
         write_state_atomic(project_dir / STATE_RELATIVE_PATH, state)
     except (BriefFormatError, StateFormatError) as error:
         emit(error_payload(str(error)), as_json, stream=sys.stdout if as_json else sys.stderr)

@@ -54,12 +54,16 @@ SKILL_DIR=$(
 [ -n "$SKILL_DIR" ] || { echo "ERROR: hve-video-director install dir not found — set SKILL_DIR to the skill's path manually" >&2; }
 
 # The delegated audio engine ships in `media-use`, resolved from the same homes.
+if [ -n "${SOURCE_DIR:-}" ] && [ -d "$SKILL_SEARCH_DIR/.hve-ecosystem" ]; then
+  python3 -B "$SKILL_DIR/scripts/ecosystem.py" --verify-project "$SKILL_SEARCH_DIR" || exit 2
+  SKILL_HOMES=$SKILL_SEARCH_DIR/.hve-ecosystem
+fi
 MEDIA_SKILL_DIR=$(
   OLD_IFS=$IFS
   IFS='|'
   for h in $SKILL_HOMES; do
     case "$h" in (/*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; (*) h="$SKILL_SEARCH_DIR/$h";; esac
-    [ -d "$h/media-use" ] && { echo "$h/media-use"; break; }
+    [ -f "$h/media-use/SKILL.md" ] && { echo "$h/media-use"; break; }
   done
   IFS=$OLD_IFS
 )
@@ -82,6 +86,11 @@ the canonical timeline assembler for either path — it places each section at i
 pads to `VIDEO_DURATION`, and warns on overrun.
 
 ## Step 5.1: Generate Voiceover
+
+For research, follow `workflows/research.md` before synthesis: read back the cleared lines
+against the mapped claims. Preserve scope, status, period and units through translation and
+pronunciation changes. Permission to read a source is not permission to send it to a provider.
+Send only authorized script text and necessary synthesis settings, never private research.
 
 **The voiceover must match the visuals.** This is non-negotiable.
 
@@ -830,6 +839,21 @@ under the clip's sound.
 
 ## Step 5.3b: Reviewed Closed-Caption Delivery (all modes)
 
+At human review, compare each mapped frame's actual audio and timed cues with its claims.
+Check names, signs, decimal separators, periods, proposed vs observed, and negations. Fix
+wrong speech at its source and repeat verification, not by contradicting it in the captions.
+
+For research projects, after draft creation and after each cue edit, run this private review:
+
+```bash
+python3 "$SKILL_DIR/scripts/research.py" --project-dir "$PROJECT_DIR" \
+  --source-dir "$SOURCE_DIR" check --captions
+```
+
+Compare the reported 1-based cue numbers with the manifest, including cues crossing a cut.
+Use final frame durations; reconcile any retiming first. This groups cues for inspection,
+not semantic verification, and never replaces the full review or caption approval below.
+
 Run this after **all** music, effects, and opt-in clip audio have been mixed into the canonical
 `voiceover-with-music.mp3`. WCAG captions represent the information in the complete soundtrack, not
 speech alone: correct every spoken line, identify a speaker when the identity is not obvious, and
@@ -985,6 +1009,12 @@ state schema and regenerates expected state and sidecar content in memory; any s
 state, or output change routes back to this step.
 
 ## Step 5.4: Final Render
+
+For research, repeat the freshness and audience checks in `workflows/research.md` before
+render approval, including `python3 "$VALIDATOR" --project-dir "$PROJECT_DIR" require phase-4`.
+Re-inspect affected frames, transitions and caption clearance against the
+final audio timing. After rendering, sample the decoded output too; release only the reviewed
+deliverables, never the workspace.
 
 `index.html` already references `voiceover-with-music.mp3` via an `<audio>` clip on track 0 (Phase
 4). One render command produces the final MP4 with embedded audio — no separate mux step.

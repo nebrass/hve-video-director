@@ -169,7 +169,6 @@ class NativeShellChecks(unittest.TestCase):
     def test_stdin_fixes_never_reach_real_installers(self):
         allowed = {
             "npx --yes puppeteer browsers install chrome-headless-shell",
-            "npx --yes skills add heygen-com/hyperframes --global --yes",
             "pip3 install --user openai-whisper",
         }
         for flag in ("--fix=chrome-shell", "--fix"):

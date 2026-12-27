@@ -26,6 +26,10 @@ few of them so the storyboard reads on its own; when the two disagree the brief 
 storyboard is what gets corrected. This file is a description of the film — **never** a consent
 record, and never a place to record an answer the user did not give.
 
+For research projects, map claims to these frame numbers in `.hve/research.json`, **not**
+in frontmatter, metadata, frame prose or narration. Use cleared facts and their qualifications
+in each frame itself. Only actual demonstrations use Scenario Coverage; briefings do not.
+
 **Times are in seconds.** Each frame maps 1:1 to a HyperFrames sub-composition under `scenes/`; the
 Phase 4 root `index.html` references them via `data-composition-src`.
 

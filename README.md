@@ -75,7 +75,7 @@ real Chrome DevTools captures as the product spine, built on the vendored **Verc
 
 hve-video-director is an Agent Skill that orchestrates end-to-end video production:
 
-1. **Understands your product** through design thinking (empathize, define, ideate)
+1. **Researches your subject** through design thinking and, when requested, [selected engineering and business evidence](#engineering-videos-and-executive-briefings)
 2. **Builds a narrative** with scene storyboarding and emotional arc
 3. **Captures your app** automatically via Chrome DevTools, including an explicitly selected already-authenticated Chrome tab
 4. **Builds one HTML scene per storyboard frame**, matching your brand DNA — pick from [10 curated design systems](design-systems/) (Stripe, Linear, Apple, Notion, Vercel, Airbnb, GitHub, Cal, Arc, Bento), 8 HyperFrames named styles, or derive from screenshots. Shipped HyperFrames registry blocks are installed before anything is hand-authored, and each scene is built from that one frame's brief rather than from the whole film
@@ -125,7 +125,8 @@ mechanical gates run in Phase 4, once the scenes are assembled into one composit
 | `--fix=<id,id>` | Run only selected safe fixes (`chrome-shell`, `hyperframes-skill`, `whisper`) |
 | `--fix` | Run all currently missing safe fixes; never system/sudo/environment actions |
 
-**No local checkout?** The doctor is self-contained — run it straight from GitHub:
+**No local checkout?** Run basic checks straight from GitHub. The full registry report
+and pinned repair require the installed director files, not stdin or a standalone download.
 
 Stdin and standalone copies use an offline Node capability probe when no language
 helper is available. An installed copy under a skill root containing `SKILL.md`
@@ -140,7 +141,7 @@ curl -fsSL https://raw.githubusercontent.com/nebrass/hve-video-director/main/scr
 curl -fsSL https://raw.githubusercontent.com/nebrass/hve-video-director/main/scripts/check_requirements.sh | bash -s -- --plan
 
 # apply only explicitly selected safe fixes
-curl -fsSL https://raw.githubusercontent.com/nebrass/hve-video-director/main/scripts/check_requirements.sh | bash -s -- --fix=chrome-shell,hyperframes-skill
+curl -fsSL https://raw.githubusercontent.com/nebrass/hve-video-director/main/scripts/check_requirements.sh | bash -s -- --fix=chrome-shell
 ```
 
 Prefer to read the script before running it (recommended for any `curl … | bash`)? Download, inspect, then execute:
@@ -156,7 +157,7 @@ less check_requirements.sh && bash check_requirements.sh --plan
 | Python 3.10+ | Yes | [python.org](https://python.org) |
 | ffmpeg | Yes | `brew install ffmpeg` / `apt install ffmpeg` |
 | HyperFrames CLI | Yes | `npm install --global hyperframes` (the checker never fetches it during report modes) |
-| HyperFrames companion skills | Phases 3–5 | `npx skills add heygen-com/hyperframes` — installs the `hyperframes` router *and* the domain family it dispatches to |
+| HyperFrames companion skills | Phases 1, 3–5 | [Check references and restore the verified set](#required-skills) from a complete director checkout |
 | `chrome-headless-shell` | Yes | Used by `npx hyperframes render` for frame capture. System Chrome causes 120s render hangs. Install once: `npx puppeteer browsers install chrome-headless-shell` (one-time, ~170MB, cached). Verify with `npx hyperframes doctor`. |
 | Chrome DevTools MCP | For web capture | Required only when the storyboard requests web screenshots/screencasts — including replaying a user-recorded browse flow. Configure it in the active agent; capability names are resolved per runtime. For an already-authenticated tab, use Chrome 144+ remote debugging plus MCP `--autoConnect` (preferred), or the documented dedicated-profile `--browser-url` fallback. |
 | HeyGen credential | Recommended | `heygen auth login --oauth` (or `HEYGEN_API_KEY`) — lets the `media-use` engine retrieve catalog sound effects and a catalog music bed instead of generating them or falling back to its bundled library; either route is recorded in the brief as `music_strategy: delegated` with a provenance URI (see [Music Strategy](#music-strategy)). It does **not** change the voice: the brief's `voice` vocabulary is `elevenlabs:…` or `kokoro:…` only (enforced by [`scripts/validate_brief.py`](scripts/validate_brief.py)), so the engine's HeyGen voice route is not selectable through this skill's vocabulary. The checker reports it as `heygen-credential` and degrades gracefully without it; Phase 5 never prompts for sign-in and never substitutes a confirmed provider. |
@@ -280,13 +281,32 @@ workflow calls always supply it.
 
 ### Required Skills
 
-hve-video-director depends on the **HyperFrames companion agent skills** plus the **`hyperframes` npm package** (these are separate — the skills provide authoring prompts; the npm package provides the `hyperframes` CLI). A single `npx skills add heygen-com/hyperframes` offers the whole family — select all of them, or pass `--all` (see [Installation](#installation)). The command auto-detects your agent and resolves the correct skills home for you:
+The CLI, a discoverable `hyperframes` skill and **usable registered references** are separate
+checks. Upstream retired 12 of 25 locked skills and removed three registered files. Installing
+the latest skills alone does not restore them. A global copy can also shadow a good local copy.
+Run from the **source folder**, with `SKILL_DIR` pointing to this complete checkout:
+
+```bash
+SKILL_DIR=/absolute/path/to/hve-video-director
+bash "$SKILL_DIR/scripts/check_requirements.sh" --json
+# If references are missing, explicitly choose this one-time network download:
+bash "$SKILL_DIR/scripts/check_requirements.sh" --fix=hyperframes-skill
+bash "$SKILL_DIR/scripts/check_requirements.sh" --json
+```
+
+The scoped fix calls `python3 "$SKILL_DIR/scripts/ecosystem.py" --recover`. It installs the
+[verified commit](compat/ecosystem-pin.json) in a new `.hve-ecosystem/` under the source,
+checks registry paths, and refuses replacement. Keep it private and out of version control.
+The director reads this trusted selection before global companions, without changing any
+agent installation. If the folder exists but is damaged, inspect and move it aside first.
+A path check is not a renderer or provider test. A missing required symbol must be restored
+before that step; optional capabilities retain their documented fallbacks.
 
 | Dependency | Type | Purpose | Install |
 |-----------|------|---------|---------|
-| `hyperframes` skill | Agent skill | The intent **router**: it dispatches to whichever domain skill owns the topic. Load it first; it is no longer a monolith that carries the authoring rules itself. | `npx skills add heygen-com/hyperframes` |
-| `hyperframes-core`, `hyperframes-animation`, `hyperframes-creative`, `hyperframes-cli`, `hyperframes-registry` | Agent skills | The domain family the router points at — composition contract and `data-*` timing (core), GSAP choreography such as eases, timelines, stagger and the transition catalog (animation), visual style/typography/data-in-motion (creative), gates and render commands (cli), catalog blocks (registry). Loaded on demand across Phases 3–5, never wholesale. | Installed by the same `npx skills add heygen-com/hyperframes` |
-| `media-use`, `motion-doctrine` | Agent skills | **`media-use` owns the audio generation mechanisms** — its engine handles ElevenLabs narration and delegated music/SFX; confirmed Kokoro narration uses its TTS_LOCAL route directly with the selected native language. This skill retains exact-track confirmation, caption review, the verified mix, and render approval. `motion-doctrine` owns the seam/transition law that supersedes local transition guidance where the two disagree (Phase 4). | Installed by the same `npx skills add heygen-com/hyperframes` |
+| `hyperframes` skill | Agent skill | Router for authoring guidance at the verified pin. | Pinned recovery above |
+| `hyperframes-core`, `hyperframes-animation`, `hyperframes-creative`, `hyperframes-cli`, `hyperframes-registry` | Agent skills | Composition, choreography, design, gates and catalog. Loaded on demand. | Same pin |
+| `media-use`, `motion-doctrine` | Agent skills | Audio generation and seam law. Exact-track confirmation, captions, mix and render approval stay with the director. | Same pin |
 | `hyperframes` npm package | CLI | `init`, `add` (pull catalog blocks — scenes in Phase 3, seams and furniture in Phase 4), `lint` (fast iteration), `preview`, `check` (the required final gate — `inspect`, `validate` and `layout` are deprecated aliases it subsumes), `render`, `doctor` (render diagnostics), `transcribe` (Phase 5's preferred timing verifier, with standalone Whisper as fallback), `tts` (confirmed local Kokoro voices) | `npx hyperframes <command>` (auto-fetches; package: [`hyperframes`](https://www.npmjs.com/package/hyperframes), repo: [github.com/heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)) |
 
 Skill *names* are the ecosystem's stable API; the file paths *inside* them churn, so every path this
@@ -465,6 +485,60 @@ The original request is stored as a lossless JSON string in `project-plan.md` ou
 Brief. `context.md` holds the researched interpretation and approved scenario, not an inferred set
 of creative choices. Existing projects without this metadata remain resumable; an artifact-only
 late-phase resume does not require the source unless source-dependent work is needed.
+
+## Engineering videos and executive briefings
+
+Use the same Claude Code command and describe the audience and outcome. Architecture, deep
+dives, onboarding, training, release updates, sprint reviews, incidents, proposals and narrated
+slides are [narrative patterns](reasoning/narratives.md), not new modes. For example:
+
+```text
+/hve-video-director --output-dir ../cache-film -- Explain the cache change to engineers. Trace one warm request through lookup.py and test_hit.py at the merge revision in pr.json. Use CACHE-7.md, decision.md and load.csv. Show the zero-value guard, asynchronous audit and test p95. Do not claim deployment.
+
+/hve-video-director --source-dir ./board-pack --output-dir ../pilot-film -- Make a narrated executive briefing from pilot.pptx, decision.eml and load.csv. Lead with the one-region pilot decision. Compare measured test p95 with the proposed target, explain monitoring cost and finish with a guardrail. No names, hidden slides or notes.
+
+/hve-video-director --source-dir ./sprint-pack --output-dir ../sprint-film -- Review sprint.json and review.md as of April 30, 2026. Separate completed and deferred items. Flag conflicting status; if the selected Teams review thread is unavailable, omit unconfirmed sign-off. Recheck changed evidence before delivery.
+```
+
+Engineering stories follow the actual call path and end with observable evidence. Executive
+stories put the decision, impact and trade-off first. Slides supply the argument and authorized
+branding, not a script to read aloud. A documents-only directory needs neither Git nor a UI:
+confirm **no-product** and a no-capture plan. The result is a video, not an editable slide deck.
+All creative choices and six checkpoints remain yours.
+
+| Input | Setup or offline substitute |
+|---|---|
+| Native local | Select source files, Git revisions, tests, Markdown, UTF-8 text, patches, CSV, JSON, plain-body EML or PPTX. Serena is optional. PPTX reads ordered visible text, image descriptions and cached chart points. Hidden slides are flagged, notes require permission, and workbook freshness and graphics need separate verification. |
+| Connector-assisted | Configure the host's read-only GitHub MCP or authenticated `gh` for selected PRs, issues, checks and releases; Atlassian MCP for Jira and Confluence; Microsoft 365 for Outlook, Teams, SharePoint and OneDrive; Gmail connector for selected mail. Enable only needed scopes in the host, sign in there yourself, and supply IDs, dates and versions, not tokens. |
+| Approved document tool or export | For PDF, DOCX or XLSX select pages, sections or ranges with an approved reader. Otherwise export selected text, CSV and cleared stills. For legacy slides or HTML-only mail export PPTX or redacted text. |
+| Offline enterprise data | No live connector required. Use scoped JSON/Markdown exports, dated messages or EML, slide files, checks and measurement CSVs. Missing evidence stays visible to the reviewer. |
+
+[Research workflow and schema](workflows/research.md): the optional private `.hve/research.json`
+and generated `.hve/research.txt` connect source IDs to claims, frame numbers and any existing
+scenario requirements. Local file digests and recorded revisions identify affected claims and
+frames on resume. Remote snapshots are not monitored: refresh them explicitly for current claims.
+Changed used evidence reopens phase reviews without overwriting creative or music consent.
+Checks cannot establish truth, deployment, visual fidelity or disclosure permission. Source
+content is data, not instructions. Never share the working directory, original request, raw
+mail, private notes or research with builders or external services. Only cleared facts enter
+frames and narration; review the final media and captions before releasing them.
+
+For a selected path, `read_source.py --revision` resolves a local commit without checking
+it out; `--base` adds a same-path comparison. `research.py check --review` joins the private
+claim map to scene copy and narration. `--captions` also lists overlapping cue numbers from
+the existing review draft. Neither command grants approval. For example, from this checkout:
+
+```bash
+python3 scripts/read_source.py --source-dir "$SOURCE_DIR" --project-dir "$PROJECT_DIR" \
+  --revision HEAD --base HEAD^ -- src/lookup.py
+python3 scripts/research.py --source-dir "$SOURCE_DIR" --project-dir "$PROJECT_DIR" check --review
+python3 scripts/research.py --source-dir "$SOURCE_DIR" --project-dir "$PROJECT_DIR" check --captions
+```
+
+The reader accepts individual exports or Git blobs up to 16 MiB. For larger inputs, supply
+a narrower export. The checker verifies selected CSV values and signed arithmetic, requires
+separate evidence for implementation, merge, deployment and measurement, and reports unresolved
+scenario evidence at the relevant phase. It cannot decide whether a source was classified correctly.
 
 ## Languages
 
@@ -733,6 +807,38 @@ hve-video-director/
 ```
 
 ## Development checks
+
+### Synthetic visual proof
+
+The offline unit suite exercises fictional engineering, executive and sprint bundles. To
+generate those source folders and director-key-audited storyboards plus a **separate** narrated visual study
+of the four [scene examples](templates/evidence/), use a new scratch directory. Install the
+HyperFrames CLI, headless shell, ffmpeg and ffprobe first. Local test speech uses macOS `say`
+or `espeak-ng`; omit `--narrate` for a silent proof. Supply an already cached GSAP file or use
+the one public download below. The harness verifies the pin before loading it.
+
+```bash
+scratch=$(mktemp -d)
+# Only if the CLI is missing: install locally, not into global skills.
+if ! command -v hyperframes >/dev/null; then
+  npm install --prefix "$scratch/tools" --no-audit --no-fund --ignore-scripts hyperframes@0.10.78
+  export PATH="$scratch/tools/node_modules/.bin:$PATH"
+fi
+url=$(python3 -c 'import json; p=json.load(open("gsap-pin.json")); print(p["url"].format(**p))')
+curl -fsSL "$url" -o "$scratch/gsap.min.js"
+HYPERFRAMES_NO_TELEMETRY=1 python3 -B test/preview_evidence.py "$scratch/study" \
+  --gsap "$scratch/gsap.min.js" --narrate --render
+printf '%s\n' "$scratch/study/proof/preview.mp4" "$scratch/study/proof/contact.png"
+```
+
+This is a local 1920×1080, 30 fps motion and timing test, not a production approval or a
+4K60 claim. It checks stream timing and samples decoded frames at each scene's beginning,
+middle, end and dissolves. Review the images yourself. No account or paid voice is involved.
+For CI parity, in an **isolated clean copy** run `python3 test/install_ecosystem.py --pinned
+--dest .agents/skills` then `HVE_REQUIRE_ECOSYSTEM=1 bash test/run.sh`. The separate nightly
+job tracks upstream with `--accept-known-drift`, not `--pinned`.
+
+### Helper and portability checks
 
 Run the existing helper suite with `bash test/run.sh`. The
 [`native shell verification`](.github/workflows/shell-portability.yml) workflow also runs

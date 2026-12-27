@@ -855,6 +855,14 @@ automated.
 
 ## Pin and update policy
 
+**Runtime recovery is not a pin update.** `scripts/ecosystem.py` reads this registry in
+the director's actual search order. The preflight distinguishes CLI, router discovery and
+missing symbols (including a shadowed later copy). With explicit consent the scoped
+`hyperframes-skill` repair invokes the existing pinned installer in a fresh staging directory,
+checks this registry and publishes `.hve-ecosystem/` under the bound source, refusing replacement.
+Treat that trusted, marked directory as the sole companion home for that source; never mix it
+with a newer global router. Neither CI install mode nor the lock changes.
+
 **The pin.** `skills-lock.json` at the repo root records, per installed skill, its source
 (`heygen-com/hyperframes`), the `skillPath` it was installed from, and a `computedHash`.
 

@@ -32,7 +32,8 @@ frame's `capture` bullet before asking for a web source:
 
 - If `product_surface: none`, `capture_plan` plans no artifacts (Phase 1 writes
   `none — skip Phase 2`), **and every frame has `capture: none`**, mark Phase 2 **skipped** in
-  `project-plan.md` and proceed to Phase 3. If any frame requests capture, that frame wins over a
+  `project-plan.md` and present the intentional skip at the existing checkpoint before Phase 3.
+  This includes documents-only films. If any frame requests capture, that frame wins over a
   stale `capture_plan`. Do not ask for a URL and do not create empty directories as fake
   completion markers. Use the checkpoint's Phase-2 stamp to record the intentional skip before
   proceeding.
@@ -796,6 +797,12 @@ in `storyboard.md`: screenshots under `public/screenshots/`, clips under `public
 authored terminal scenes under `scenes/`.
 
 ## Checkpoint
+
+For research, check every accepted capture against `workflows/research.md`: use cleared,
+redacted artifacts, verify the actual environment and date, and distinguish demonstration
+from measurement. A successful capture never establishes deployment or impact by itself.
+For intentionally skipped scenario captures, review the authored rows and fill the applicable
+`n/a - authored illustration` cells before stamping; assembly still needs actual inspection.
 
 For a scenario contract, complete the scenario evidence review first. Do not stamp requested
 capture work complete while an approved capture requirement remains unresolved. Legacy and

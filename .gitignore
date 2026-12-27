@@ -47,6 +47,7 @@ test/*
 !test/run.sh
 !test/install_ecosystem.py
 !test/check_shell_portability.py
+!test/preview_evidence.py
 !test/unit/
 test/unit/__pycache__/
 
@@ -65,5 +66,6 @@ graphify-out/
 # Installed HyperFrames ecosystem skills (see skills-lock.json for the pinned set).
 # Managed by `npx hyperframes skills update` / `npx skills add`; never vendored here.
 .agents/
+.hve-ecosystem/
 .claude/skills/
 agent/

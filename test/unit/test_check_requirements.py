@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -279,15 +280,12 @@ class RequirementsCheckerTestCase(unittest.TestCase):
         self.assertEqual(check["tier"], "recommended")
         self.assertEqual(check["phases"], phases)
         self.assertIn(shell_path(home), check["detail"])
-        # No new safe fix ID: these are bundle installs, and the one safe ID
-        # that installs the bundle gates on `hyperframes` being absent, so
-        # reusing it here would report "already ready" while this skill is
-        # still missing.
+        # The registry check owns the scoped repair, not individual skills.
         self.assertEqual(check["fixability"]["kind"], "manual-online")
         self.assertIsNone(check["fixability"]["id"])
         self.assertEqual(
             check["fixability"]["command"],
-            "npx --yes skills add heygen-com/hyperframes --global --yes",
+            'python3 "$SKILL_DIR/scripts/ecosystem.py" --recover',
         )
         self.assertFalse(self.log.exists())
 
@@ -470,7 +468,7 @@ class RequirementsCheckerTestCase(unittest.TestCase):
         checks = {check["id"]: check for check in report["checks"]}
         expected_ids = {
             "node", "npx", "python", "ffmpeg", "ffprobe", "chrome-shell",
-            "hyperframes-cli", "hyperframes-skill", "gsap-skill",
+            "hyperframes-cli", "hyperframes-skill", "hyperframes-references", "gsap-skill",
             "motion-doctrine-skill", "media-use-skill", "heygen-credential",
             "elevenlabs-key", "freesound-key", "whisper", "espeak-ng",
             "terminal-capture",
@@ -686,18 +684,58 @@ class RequirementsCheckerTestCase(unittest.TestCase):
         self.assertEqual(calls, ["pip3 install --user openai-whisper"])
         self.assertNotIn("sudo", "\n".join(calls))
 
-    def test_hyperframes_skill_fix_is_global_and_noninteractive(self):
+    def test_hyperframes_fix_is_pinned_project_only_even_with_discoverable_core(self):
         self.install_required_shims()
         self.install_optional_shims()
+        home = self.install_skills()
+        self.write_executable("python3", '''
+if [ "$3" = "--recover" ]; then
+  printf '%s %s\\n' "$2" "$3" >> "$CHECKER_TEST_LOG"
+elif [ "$3" = "--homes" ]; then
+  printf 'missing required references\\n'
+else
+  printf 'Python 3.11.9\\n'
+fi''')
         result = self.run_checker("--fix=hyperframes-skill")
-        self.assertEqual(result.returncode, 1)
+        self.assertIn("fix unavailable or failed", result.stdout + result.stderr)
         self.assertEqual(
             self.log.read_text(encoding="utf-8").splitlines(),
-            [
-                "npx --yes skills add heygen-com/hyperframes "
-                "--global --yes"
-            ],
+            [f"{SCRIPT.with_name('ecosystem.py').as_posix()} --recover"],
         )
+        self.assertEqual((home / "hyperframes/SKILL.md").read_text(), "# hyperframes\n")
+
+    def test_incomplete_global_shadows_local_but_project_recovery_is_isolated(self):
+        self.install_required_shims()
+        self.install_skills()
+        self.write_executable("python3", f'exec "{shell_path(Path(sys.executable))}" "$@"')
+        local = self.sandbox / ".agents/skills"
+        import test_compat_pointers as pointers
+        for _, owner, cell, *_ in pointers.registry_rows():
+            for rel in ["SKILL.md", *pointers.expand_paths(cell)[0]]:
+                path = local / owner / rel
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text("synthetic companion")
+        _, checks = self.json_checks()
+        self.assertEqual(checks["hyperframes-skill"]["state"], "ready")
+        self.assertEqual(checks["hyperframes-references"]["state"], "degraded")
+        self.assertIn("shadows", checks["hyperframes-references"]["detail"])
+        recovery = self.sandbox / ".hve-ecosystem"
+        local.rename(recovery)
+        marker = recovery / ".hve-pin"
+        marker.write_text("outdated")
+        _, checks = self.json_checks()
+        self.assertIn("does not match", checks["hyperframes-references"]["detail"])
+        pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
+        marker.write_text(pin["ref"])
+        _, checks = self.json_checks()
+        self.assertEqual(checks["hyperframes-references"]["state"], "ready")
+        self.assertIn(".hve-ecosystem", checks["hyperframes-skill"]["detail"])
+        self.assertFalse(self.log.exists())
+        refused = subprocess.run([sys.executable, str(ROOT / "scripts/ecosystem.py"), "--recover"],
+                                 cwd=self.sandbox, text=True, capture_output=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("Refusing to replace", refused.stderr)
+        self.assertEqual(marker.read_text(), pin["ref"])
 
     def test_wsl_reports_never_contact_docker_daemon(self):
         self.install_required_shims()

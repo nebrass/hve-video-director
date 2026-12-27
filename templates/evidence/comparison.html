@@ -1,0 +1,47 @@
+<template id="comparison-template">
+  <div data-composition-id="comparison" data-width="1920" data-height="1080">
+    <section class="study" id="compare">
+      <header><strong>CACHE STUDY &nbsp;/&nbsp; P95 LATENCY</strong><span>TEST DATA &nbsp; 03</span></header>
+      <h1>Load test: <strong>30% lower latency.</strong></h1>
+      <svg viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Baseline 120 ms, measured 84 ms, target 60 ms">
+        <g stroke="#496272" stroke-width="2" fill="none">
+          <line x1="510" y1="685" x2="1470" y2="685"/>
+          <line x1="510" y1="389" x2="510" y2="685"/>
+          <line x1="750" y1="389" x2="750" y2="685"/>
+          <line x1="990" y1="389" x2="990" y2="685"/>
+          <line x1="1230" y1="389" x2="1230" y2="685"/>
+          <line x1="1470" y1="389" x2="1470" y2="685"/>
+        </g>
+        <g fill="#b4c7d5" font-size="32" text-anchor="middle">
+          <text x="510" y="740">0</text><text x="750" y="740">30</text><text x="990" y="740">60</text>
+          <text x="1230" y="740">90</text><text x="1470" y="740">120 ms</text>
+        </g>
+        <g font-size="42" fill="#f3f5ee">
+          <text x="192" y="470">Baseline</text>
+          <rect class="base" x="510" y="414" width="960" height="82" fill="#acc1cf"/>
+          <text class="base" x="1510" y="470">120 ms</text>
+          <text x="192" y="620">Measured</text>
+          <rect class="result" x="510" y="564" width="672" height="82" fill="#68edca"/>
+          <text class="result" x="1260" y="620" fill="#68edca">84 ms</text>
+        </g>
+        <g class="target">
+          <path d="M990 388V675" fill="none" stroke="#0b1c29" stroke-width="10"/>
+          <path d="M990 388V675" fill="none" stroke="#ffd18e" stroke-width="5" stroke-dasharray="12 8"/>
+          <text x="990" y="365" font-size="34" fill="#ffd18e" text-anchor="middle">Target: 60 ms</text>
+        </g>
+      </svg>
+      <footer><span>April 2026 &nbsp; / &nbsp; Synthetic load test</span><span>Lower is better</span></footer>
+    </section>
+  </div>
+  <script>
+    const tl = gsap.timeline({paused:true});
+    for (const [name, at] of [["base",0.5],["result",2.05]]) {
+      tl.fromTo("#compare rect."+name, {opacity:0,y:12},
+        {opacity:1,y:0,duration:0.5,ease:"power2.out"}, at)
+        .fromTo("#compare text."+name, {opacity:0}, {opacity:1,duration:0.32}, at+0.35);
+    }
+    tl.fromTo("#compare h1 strong", {opacity:0}, {opacity:1,duration:0.42}, 3.2)
+      .fromTo("#compare .target", {opacity:0}, {opacity:1,duration:0.46}, 4.9);
+    window.__timelines.comparison = tl;
+  </script>
+</template>
