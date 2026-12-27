@@ -14,6 +14,9 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Portable illustration worker: idempotent job intake, bounded execution, status,
+  cancellation, verified result import and job-owned cleanup without shared paths.
+
 - Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
   per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.
 

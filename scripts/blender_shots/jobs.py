@@ -1,0 +1,189 @@
+"""Portable, procedural-only Blender jobs. Never unpack paths selected by a worker."""
+
+import json
+import re
+import shutil
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+from .contract import (builder, checksum, directory, identity, locked, own, read, require,
+                       validate_spec, write)
+from .local import begin, check_attempt, execute, png, publish, validate_audit
+
+
+def job_id(value):
+    require(isinstance(value, str) and re.fullmatch("[0-9a-f]{32}", value), "invalid operation ID")
+    return value
+
+
+def order(task):
+    return {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
+            "seconds": task["seconds"]}
+
+
+def export(project, sid, stage, *, retry=False):
+    if retry:
+        task = read(directory(project, sid, stage) / "pending.json")
+        check_attempt(project, sid, stage, task)
+    else:
+        require(not (directory(project, sid, stage) / "pending.json").exists(),
+                "an attempt is pending; reconcile it and use --resume")
+        task = begin(project, sid, stage)
+    return order(task)
+
+
+def validate_order(data, limit):
+    require(isinstance(data, dict) and data.keys() == {"version", "id", "builder", "spec", "seconds"},
+            "expected one procedural order without external assets")
+    job_id(data["id"])
+    require(data["version"] == 1 and data["builder"] == builder(), "incompatible worker package")
+    require(type(data["seconds"]) is int and 1 <= data["seconds"] <= limit, "outside worker time budget")
+    validate_spec(data["spec"])
+
+
+def receive(root, data, limit):
+    validate_order(data, limit)
+    folder = own(root, data["id"])
+    with locked(folder):
+        path = folder / "order.json"
+        if path.exists():
+            require(read(path) == data, "operation ID already belongs to a different job")
+        else:
+            write(path, data)
+        if not (folder / "state.json").exists():
+            write(folder / "state.json", {"state": "ready", "remaining": data["seconds"]})
+    return status(root, data["id"])
+
+
+def status(root, identifier):
+    folder = own(root, job_id(identifier))
+    data = read(folder / "order.json")
+    state = read(folder / "state.json")
+    return dict(state, id=identifier, order=identity(data))
+
+
+def cancel(root, identifier):
+    folder = own(root, job_id(identifier))
+    with locked(folder):
+        state = status(root, identifier)
+        if state["state"] in ("ready", "running", "failed"):
+            (folder / "cancelled").touch()
+            state["state"] = "cancelling" if state["state"] == "running" else "cancelled"
+            write(folder / "state.json", state)
+    return status(root, identifier)
+
+
+def work(root, identifier, executable, limit, *, resume=False):
+    folder = own(root, job_id(identifier))
+    with locked(folder / "execution"):
+        with locked(folder):
+            data = read(folder / "order.json")
+            validate_order(data, limit)
+            state = status(root, identifier)
+            if state["state"] == "done" and not resume:
+                return state
+            require(state["state"] == "ready" or
+                    (resume and state["state"] in ("running", "failed", "done")), "not runnable; check status")
+            require(not (folder / "cancelled").exists(), "cancelled")
+            if state["state"] == "running":
+                state["remaining"] -= max(0, time.time() - state["started"])
+            require(0 < state["remaining"] <= data["seconds"], "operation runtime exhausted")
+            state.update(state="running", started=time.time())
+            write(folder / "state.json", state)
+        started = time.monotonic()
+        try:
+            report = execute(executable, folder, data["spec"], state["remaining"])
+            require(report["reopened"], "scene not reopened")
+            state.update(state="done", version=report["version"])
+        except BaseException:
+            state.update(state="failed")
+            raise
+        finally:
+            with locked(folder):
+                if (folder / "cancelled").exists():
+                    state["state"] = "cancelled"
+                state["remaining"] = max(0, state["remaining"] - (time.monotonic() - started))
+                write(folder / "state.json", state)
+    return status(root, identifier)
+
+
+def files(spec):
+    return ["shot.blend", "response.json", *(f"{i:06}.png" for i in range(1, spec["frames"]+1))]
+
+
+def collect(root, identifier, output):
+    folder = own(root, job_id(identifier))
+    with locked(folder):
+        require(status(root, identifier)["state"] == "done", "job is not complete")
+        data = read(folder / "order.json")
+        expected = read(folder / "frames.json")
+        hashes = {}
+        with zipfile.ZipFile(output, "w", allowZip64=True) as bundle:
+            for name in files(data["spec"]):
+                path = own(folder, name)
+                hashes[name] = checksum(path)
+                if name.endswith(".png"):
+                    require(hashes[name] == expected[str(int(path.stem))], "changed frame; resume explicitly")
+                bundle.write(path, name)
+            bundle.writestr("receipt.json", json.dumps({"order": identity(data), "files": hashes}))
+
+
+def cleanup(root, identifier):
+    folder = own(root, job_id(identifier))
+    with locked(folder / "execution"), locked(folder):
+        state = status(root, identifier)
+        require(state["state"] in ("cancelled", "failed", "done", "cleaned"), "job still active")
+        # Keep the small receipt as a tombstone: a repeated submit must not run again.
+        data = read(folder / "order.json")
+        for name in files(data["spec"]) + ["frames.json", "request.json", "shot.blend1"]:
+            own(folder, name).unlink(missing_ok=True)
+        for number in range(1, data["spec"]["frames"]+1):
+            own(folder, f"{number:06}.partial.png").unlink(missing_ok=True)
+        write(folder / "state.json", {"state": "cleaned"})
+    return status(root, identifier)
+
+
+def verify_bundle(data, archive, folder):
+    spec = data["spec"]
+    expected = set(files(spec))
+    with zipfile.ZipFile(archive) as bundle:
+        names = bundle.namelist()
+        require(len(names) == len(expected)+1 and set(names) == expected | {"receipt.json"},
+                "missing, duplicate or unexpected output")
+        require(bundle.getinfo("receipt.json").file_size < 8_000_000, "oversized receipt")
+        receipt = json.loads(bundle.read("receipt.json"))
+        require(receipt["order"] == identity(data) and set(receipt["files"]) == expected,
+                "result does not match this attempt")
+        for name in sorted(expected):
+            member = bundle.getinfo(name)
+            max_size = 128_000_000 if not name.endswith(".png") else spec["width"] * spec["height"] * 6 + 1048576
+            require(member.compress_type == zipfile.ZIP_STORED and 0 < member.file_size <= max_size,
+                    "unsupported or oversized job member")
+            path = own(folder, name)
+            with bundle.open(member) as part, path.open("xb") as out:
+                shutil.copyfileobj(part, out)
+            actual = png(path, spec) if name.endswith(".png") else checksum(path)
+            require(actual == receipt["files"][name], "returned bytes disagree with receipt")
+    report = read(folder / "response.json")
+    validate_audit(report, spec)
+    with (folder / "shot.blend").open("rb") as stream:
+        require(stream.read(7) == b"BLENDER", "not a portable scene")
+    return report
+
+
+def accept(project, sid, stage, archive):
+    state = directory(project, sid, stage)
+    task = read(state / "pending.json")
+    check_attempt(project, sid, stage, task)
+    data = order(task)
+    with tempfile.TemporaryDirectory(dir=state) as tmp:
+        report = verify_bundle(data, archive, Path(tmp))
+        target = own(state, "returned-" + job_id(data["id"]))
+        if not target.exists():
+            Path(tmp).rename(target)
+        else:
+            require(all(checksum(own(target, f)) == checksum(Path(tmp) / f) for f in files(data["spec"])),
+                    "conflicting results for the same attempt")
+    return publish(project, sid, stage, task, target, report)

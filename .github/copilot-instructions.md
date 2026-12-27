@@ -10,6 +10,8 @@ The renderer is **HyperFrames** (HTML + GSAP, rendered via headless Chromium). R
 Optional Blender shots (ADR-012) are illustration clips only. `workflows/blender.md`
 governs consent, draft and final checks through `scripts/render_blender.py`. No device
 discovery in setup or changes to the browser runtime vocabulary. Keep pins separate.
+`workflows/blender-worker.md` covers the explicit transfer boundary. Never put the project,
+research, code or a provider credential into a `scripts/blender_worker.py` job.
 For source-led requests `workflows/research.md` and `reasoning/narratives.md` guide the
 director, not workers. `scripts/read_source.py` reads one untrusted export or named Git blob;
 `scripts/research.py` checks evidence type, CSV values, frame mappings and optional requirements.

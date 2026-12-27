@@ -5,6 +5,7 @@ import argparse
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 from blender_shots.contract import decide, decision, require, verified
@@ -16,12 +17,17 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     for name in ("enable", "decline", "approve"):
         actions.add_parser(name).add_argument("--confirmed", action="store_true", required=True)
-    for name in ("probe", "render", "sample", "check"):
+    for name in ("probe", "render", "sample", "check", "export", "import"):
         cmd = actions.add_parser(name)
         if name != "probe":
             cmd.add_argument("shot")
             cmd.add_argument("--stage", choices=("draft", "final"), required=True)
-        if name != "check":
+        if name == "export":
+            cmd.add_argument("--confirmed-transfer", action="store_true", required=True)
+            cmd.add_argument("--resume", action="store_true")
+        elif name == "import":
+            cmd.add_argument("archive", type=Path)
+        elif name != "check":
             cmd.add_argument("--blender")
     args = parser.parse_args()
     project = args.project_dir.resolve(strict=True)
@@ -37,6 +43,11 @@ def main():
         return {"approved": sorted(decision(project)["shots"])}
     if args.action == "probe":
         return probe(args.blender)
+    if args.action in ("export", "import"):
+        from blender_shots import jobs
+        if args.action == "export":
+            return jobs.export(project, args.shot, args.stage, retry=args.resume)
+        return jobs.accept(project, args.shot, args.stage, args.archive)
     if args.action == "check":
         task = current_job(project, args.shot, args.stage)
         return {"verified": verified(project, args.shot, args.stage, task)}
@@ -48,5 +59,6 @@ def main():
 if __name__ == "__main__":
     try:
         print(json.dumps(main(), sort_keys=True))
-    except (OSError, ValueError, KeyError, RuntimeError, TypeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError, TypeError, zipfile.BadZipFile,
+            subprocess.SubprocessError) as error:
         sys.exit(f"Blender: {error}")

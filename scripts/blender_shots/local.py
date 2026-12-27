@@ -48,8 +48,23 @@ def invoke(executable, folder, request, timeout):
     }}
     env.update(BLENDER_USER_CONFIG=str(folder / "config"), PYTHONDONTWRITEBYTECODE="1")
     with tempfile.TemporaryFile() as log:
-        result = subprocess.run(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
-                                stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+        deadline = time.monotonic() + timeout
+        with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
+                              stdout=log, stderr=subprocess.STDOUT) as result:
+            try:
+                while result.poll() is None:
+                    require(not (folder / "cancelled").exists(), "render cancelled")
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired(["Blender"], timeout)
+                    try:
+                        result.wait(timeout=min(.5, remaining))
+                    except subprocess.TimeoutExpired:
+                        pass
+            finally:
+                if result.poll() is None:
+                    result.kill()
+                    result.wait()
         log.seek(0)
         fallback = any(b"falling back to cpu" in line.lower() for line in log)
     require(result.returncode == 0 and response.is_file(),
@@ -138,6 +153,8 @@ def execute(executable, folder, spec, seconds, *, sample=False):
         path = folder / f"{n:06}.png"
         if str(n) in hashes and path.is_file() and checksum(path) == hashes[str(n)]:
             continue
+        hashes.pop(str(n), None)
+        path.unlink(missing_ok=True)
         missing.append(n)
     if missing or not (folder / "response.json").is_file():
         try:
