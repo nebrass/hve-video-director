@@ -1,14 +1,12 @@
 ---
 name: hve-video-director
 description: >
-  End-to-end video production pipeline with design thinking. 6-phase orchestrator:
-  Discovery (design thinking + context) → Storytelling (narrative + storyboard) →
-  Capture (Chrome DevTools screenshots/screencasts, native desktop or region screen
-  recording where supported, asciinema terminal recording) → Design (HyperFrames scene templates) →
-  Production (HyperFrames composition) → Audio & Render (media-use audio engine for voiceover,
-  music and SFX; reviewed captions; hyperframes render).
-  Starts from a video request and the current project's context; the request drives subject,
-  scenario, detail, and results.
+  Six-phase video director: discovery, storytelling, capture, design, HyperFrames production,
+  narration, music, reviewed captions and render. Follow the requested subject, scenario,
+  detail and results. Capture browser, native desktop, region or terminal footage when needed.
+  Use for architecture explainers, engineering onboarding, sprint/release and incident reviews,
+  proposals and narrated executive or PowerPoint videos from scoped code, GitHub PRs, Jira,
+  Confluence, documents, messages and metrics, including offline exports.
   Three content modes: promo (marketing), showcase (portfolio/demo), or tutorial (walkthrough/how-to). Triggers: "create video",
   "promo video", "showcase video", "tutorial video", "walkthrough video", "how-to video", "product video", "demo video",
   "launch video", "desktop app demo", "screen recording video", "record a screen region".
@@ -88,7 +86,7 @@ Capture the invocation directory once with `INVOCATION_DIR=$(pwd -P)` **before c
 Resolve explicit relative paths against it. Bind `SOURCE_DIR` to the selected source's absolute
 path and `PROJECT_DIR` to the separate output candidate. Propose a short, dedicated output
 subdirectory such as `videos/xyz-demo`; do not create it until the `new` location confirmation.
-The source may be a non-code directory: use clarification or description-based discovery, never
+The source may be a non-code directory: use selected documents or description-based discovery, never
 invent a codebase. Exclude the output subtree from source research.
 
 In every fresh tool call, restore the relevant absolute bindings: source reads and demonstrated
@@ -154,6 +152,14 @@ as follows:
 - **Loading a companion skill.** Wherever you see `Skill(<name>)` (e.g. `Skill(hyperframes)`),
   use the runtime's native skill loader/selector. If no callable loader exists, locate the
   companion's `SKILL.md` in the canonical homes below and read only the referenced file.
+  Exception: when the trusted bound source has `.hve-ecosystem/.hve-pin` from project recovery,
+  read companions and resolve symbols **only there**, by absolute path, not via a name-only
+  loader that may select a shadowing global version. This override is for companions only,
+  not the director. Confirm the marker matches `compat/ecosystem-pin.json` and the directory
+  came from the user's trusted install before using it. Never run tooling from imported documents.
+  For a recovered source, including on resume, run
+  `python3 -B "$SKILL_DIR/scripts/ecosystem.py" --verify-project "$SOURCE_DIR"` before
+  companion use. Restore a missing or mismatched pin before proceeding.
 - **Dispatching a build to a sub-agent.** Phase 3 hands frame packets to scene builders when a film
   is long enough to earn the fan-out. Treat "dispatch a builder" as a capability, not a tool name:
   Claude Code exposes a sub-agent `Task` tool, other runtimes name theirs differently, and some
@@ -288,6 +294,10 @@ candidate. Skip it for explicit `continue` and `jump` invocations; do not create
    - `degraded` means a recommended/optional path is unavailable; name the affected phases and
      the documented fallback.
    - `blocked` means a required dependency is missing; name every affected phase.
+   - Distinguish `hyperframes-cli`, `hyperframes-skill` (discovery only), and
+     `hyperframes-references` (registry paths in runtime order). Report shadowing. Degraded
+     references do not stop discovery, but before using a missing symbol take its documented
+     fallback or stop that step for recovery. Deduplicate safe fixes by ID.
    - For each non-ready check, show the exact `fixability.command`. Manual sudo, system,
      download, and environment actions are instructions for the user — print them, never run
      them or set environment variables.
@@ -303,7 +313,7 @@ candidate. Skip it for explicit `continue` and `jump` invocations; do not create
        "header": "Setup fixes",
        "options": [
          { "label": "Install render browser", "description": "Fix ID: chrome-shell — downloads chrome-headless-shell to the user cache." },
-         { "label": "Install HyperFrames skill", "description": "Fix ID: hyperframes-skill — installs the companion skill in an agent skill home." },
+         { "label": "Restore pinned companions", "description": "Fix ID: hyperframes-skill — downloads the verified set into a new .hve-ecosystem in the source folder. No global changes." },
          { "label": "Install Whisper", "description": "Fix ID: whisper — runs pip3 install --user openai-whisper." }
        ],
        "multiSelect": true
@@ -374,7 +384,7 @@ candidate. Skip it for explicit `continue` and `jump` invocations; do not create
 **Then determine the product surface.** When a usable UI exists, recommend real captures as the
 video's spine and explain why (Phases 1–3 build around them), but do not preselect that answer.
 Only offer the no-product framing for a subject with no UI to capture (a CLI library, an API, a
-pure-backend tool) or an explicitly abstract brand film. Present a selectable prompt:
+pure-backend tool, documents-only briefing or narrated deck) or an explicitly abstract brand film. Present a selectable prompt:
 
 ```json
 {
@@ -383,7 +393,7 @@ pure-backend tool) or an explicitly abstract brand film. Present a selectable pr
     "header": "Surface",
     "options": [
       { "label": "Yes — capture the real product", "description": "Recommended when a usable UI exists: real screenshots/clips become the spine." },
-      { "label": "No — abstract / no-product film", "description": "CLI lib, API, or pure-backend subject, or a deliberately abstract brand film. Waives the Phase-3 capture-coverage gate." }
+      { "label": "No — abstract / no-product film", "description": "Documents, presentations, CLI library, API, backend or abstract film. Waives the Phase-3 capture-coverage gate." }
     ],
     "multiSelect": false
   }]
@@ -413,6 +423,9 @@ Check the resolved destination, including symlink aliases: it must not be the so
 and must be nonexistent or an empty directory. A dedicated child of the source is allowed, but excluded from research.
 If the user changes location, re-resolve and recheck before confirmation.
 
+If the request itself contains credentials, obtain a clean replacement before recording it.
+Keep the workspace private, with owner-only access where supported; exclude the working
+directory from source control and public sharing. Never upload the original request.
 Only after location confirmation, create `{project-dir}/`, generate `project-plan.md` from
 `templates/project-plan.md`, and record the explicit answers as `mode: promo | showcase | tutorial`
 and `product_surface: ui | none`. Fill its **Video Request** section using the preserved request
@@ -474,6 +487,14 @@ blocks resume with the validator's actionable error. The phase tracker is inform
 validator's `earliest_stale_phase` plus the existing file-presence checks are authoritative. Never
 delete stale artifacts automatically.
 
+**Optional research overlay (all modes).** For mixed evidence, named records, metric claims
+or document-led films load `workflows/research.md` in Phase 0; for a simple description or
+ordinary feature scan do not create research files. Keep `project-plan.md` (including the exact
+request), `context.md` and `.hve/` private. For `continue` and `jump` with research, inspect
+`status --json` → `research` before accepting any stamp; follow that module's refresh rules,
+including affected frames and unavailable sources. A missing previously bound record needs
+repair. No new files, source requirement or migration for non-research or legacy resumes.
+
 When `migration_required` is `true`, preserve the legacy plan and never promote its old defaults or
 agent-inferred decisions into confirmed choices. Explain that migration inserts an empty Creative
 Brief table, then present this consent prompt:
@@ -511,6 +532,9 @@ If validator migration_required is true → ask migration consent; on approval r
 If language_upgrade_required is true and a phase would run → use the consented language upgrade
   above; do not interpret historical freshness as permission for new generation
 If context.md missing → Phase 0
+If research alone reopened Phase 1 and story.confirmed is true → re-review affected claims
+  and frames at Phase 1 without recollecting unchanged brief choices; revisit Phase 0 if
+  scope changed. Keep all subsequent checkpoints, including the intentional skip review.
 If validator story.complete is false, story.confirmed is false, or earliest_stale_phase is phase-1
   → Phase 1 (collect/reconfirm the complete story brief before storyboard creation)
 If storyboard.md missing → Phase 1

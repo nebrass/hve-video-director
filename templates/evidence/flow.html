@@ -1,0 +1,51 @@
+<template id="flow-template">
+  <div data-composition-id="flow" data-width="1920" data-height="1080">
+    <section class="study" id="trace">
+      <header><strong>CACHE STUDY &nbsp;/&nbsp; REQUEST PATH</strong><span>ILLUSTRATION &nbsp; 01</span></header>
+      <h1>Follow a warm cache hit.</h1>
+      <svg viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="API calls lookup, which reads cache, returns zero and schedules an audit">
+        <defs>
+          <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#68edca"/></marker>
+        </defs>
+        <g text-anchor="middle" font-size="46" font-weight="600" fill="#f3f5ee">
+          <g><rect x="192" y="418" width="298" height="142" rx="22" fill="#234557"/><text x="341" y="505">API</text></g>
+          <g class="lookup"><rect x="798" y="418" width="324" height="142" rx="22" fill="#234557"/><text x="960" y="505">lookup</text></g>
+          <g class="cache"><rect x="1430" y="418" width="298" height="142" rx="22" fill="#234557"/><text x="1579" y="505">Cache</text></g>
+          <g class="audit"><rect x="798" y="682" width="324" height="92" rx="22" fill="#234557"/><text x="960" y="744" fill="#ffd18e">Audit task</text></g>
+        </g>
+        <g fill="none" stroke="#68edca" stroke-width="6" marker-end="url(#tip)">
+          <path class="call" d="M503 462 H782"/>
+          <path class="read" d="M1135 462 H1414"/>
+          <path class="hit" d="M1414 524 H1135"/>
+          <path class="reply" d="M782 524 H503"/>
+        </g>
+        <g class="audit" fill="#ffd18e">
+          <line x1="960" y1="560" x2="960" y2="660" stroke="#ffd18e" stroke-width="6" stroke-dasharray="13 12"/>
+          <polygon points="947,656 973,656 960,682"/>
+        </g>
+        <g fill="#b4c7d5" text-anchor="middle" font-size="34">
+          <text class="call" x="646" y="423">request</text>
+          <text class="read" x="1276" y="423">get(key)</text>
+          <text class="hit" x="1276" y="585" fill="#68edca">hit: 0</text>
+          <text class="reply" x="646" y="585" fill="#68edca">return 0</text>
+          <text class="audit" x="1092" y="646" fill="#ffd18e">async</text>
+        </g>
+        <circle class="pulse" cx="511" cy="462" r="12" fill="#ffffff" opacity="0"/>
+      </svg>
+      <footer><span>Solid: request and response</span><em>Dashed: scheduled, not awaited</em></footer>
+    </section>
+  </div>
+  <script>
+    const tl = gsap.timeline({paused:true});
+    for (const [selector, at] of [[".lookup",0.2],[".call",0.45],[".cache",1.22],[".read",1.55],
+                                  [".hit",2.75],[".audit",3.8],[".reply",4.8]]) {
+      tl.fromTo("#trace "+selector, {opacity:0}, {opacity:1, duration:0.32, ease:"sine.out"}, at);
+    }
+    for (const [from, to, y, at] of [[0,253,0,0.65],[634,889,0,1.8],[889,634,62,3],[253,0,62,5]]) {
+      tl.fromTo("#trace .pulse", {x:from, y, opacity:0}, {x:to, y, opacity:1, duration:0.65,
+        immediateRender:false, ease:"power1.inOut"}, at)
+        .to("#trace .pulse", {opacity:0, duration:0.14}, at+0.65);
+    }
+    window.__timelines.flow = tl;
+  </script>
+</template>

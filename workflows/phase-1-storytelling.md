@@ -33,6 +33,11 @@ Mode and product surface were already presented before Phase 0. Verify that thei
 are in the table. If either is missing or still a placeholder (including on `continue`/`jump`),
 present that entry prompt again; do not reconstruct the answer from `context.md`.
 
+On a research-only revision with a current confirmed story fingerprint, reuse the confirmed
+choices. Verify `require story`, review the affected source findings, then update the narrative
+and mappings and seek storyboard approval. A changed creative lever still takes the normal
+brief confirmation path.
+
 ## Step 1.1: Duration & Theme
 
 Read the **Requested Video** interpretation and any **Demonstration Scenario** inventory in
@@ -478,6 +483,10 @@ below. Changing either language reopens story approval and Phase 1–5 freshness
 
 ## Step 1.4: Narrative Structure
 
+For engineering or business narratives read `reasoning/narratives.md`. Follow the requested
+argument or task instead of a generic feature tour; this changes neither mode nor brief.
+For research projects follow `workflows/research.md` through the storyboard checkpoint.
+
 **The request determines scope; the confirmed mode determines presentation.** Build the narrative
 from the approved subject, depth, and expected result in `context.md`. A detailed XYZ scenario
 follows its real task order through setup, configuration/actions, and the result; use existing
@@ -491,7 +500,8 @@ is real captures of the product (Phase-2 screenshots/clips) framed with depth; t
 structure so the product carries the story — but do **not** swing to the opposite failure mode
 of a uniform product-card slideshow: keep at least one unconventional beat and **vary scene
 durations** (equal-length cards read as a slideshow — see `patterns/anti-slop.md`). The one
-exception is a no-product / abstract film (`product_surface: none`), where text carries it.
+exception is a no-product / abstract film (`product_surface: none`), where a traced diagram,
+cleared code, measured comparison or decision visual can carry it without a fake interface.
 
 Based on mode:
 
@@ -1052,6 +1062,10 @@ the storyboard again. It is never parsed into the frames and never carried acros
 (`templates/storyboard.md` § Frame comments; schema in `STORYBOARD_FORMAT`). Its absence is not
 approval — the acceptance below is still the user's explicit answer.
 
+For research, map all used claims to 1-based frames in the private record, run the evidence
+check, and review each assertion, graphic and spoken line against its support with the user.
+Do not stamp an unmapped claim or treat a reference alone as verification.
+
 After the user accepts the completed storyboard and capture plan, stamp Phase 1:
 
 ```bash
@@ -1059,7 +1073,7 @@ python3 "$SKILL_DIR/scripts/validate_brief.py" \
   --project-dir "$PROJECT_DIR" stamp phase-1
 ```
 
-Do not advance if stamping fails; a failed stamp means the story confirmation changed or is stale.
+Do not advance if stamping fails; inspect the reported confirmation or research problem.
 
 ## Checkpoint
 
@@ -1069,4 +1083,4 @@ Do not advance if stamping fails; a failed stamp means the story confirmation ch
 > Do not claim the plan is complete with an unresolved approved requirement.]
 >
 > [If M > 0: Ready to move to Phase 2: Capture?]
-> [If M = 0 and Product surface is none: Capture is intentionally skipped; ready for Phase 3: Design?]"
+> [If M = 0 and Product surface is none: Ready to confirm the intentional skip at the Phase 2 checkpoint?]"

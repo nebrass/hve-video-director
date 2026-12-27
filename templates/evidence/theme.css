@@ -1,0 +1,42 @@
+/* Synthetic study. Replace these sample tokens with the approved DESIGN.md. */
+.study {
+  --ink: #f3f5ee;
+  --soft: #b4c7d5;
+  --mint: #68edca;
+  --gold: #ffd18e;
+  --rule: #496272;
+  --paper: #0b1c29;
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 12% 6%, #163444, var(--paper) 70%);
+  font: 40px/1.28 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.study header, .study footer {
+  position: absolute;
+  left: 192px;
+  right: 192px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.study header {
+  top: 106px;
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--rule);
+  font: 600 28px/1.2 ui-monospace, monospace;
+  letter-spacing: 3px;
+  color: var(--soft);
+}
+.study h1 {
+  position: absolute;
+  top: 202px;
+  left: 186px;
+  margin: 0;
+  font: 600 94px/1.1 system-ui, sans-serif;
+  letter-spacing: -4px;
+}
+.study footer { top: 818px; font-size: 37px; color: var(--soft); }
+.study strong { color: var(--mint); font-weight: 600; }
+.study em { color: var(--gold); font-style: normal; }

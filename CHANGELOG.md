@@ -14,6 +14,16 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Optional mixed-source engineering and executive research, scoped offline export readers,
+  private claim-to-frame traceability and targeted evidence review on resume. No new Creative
+  Brief fields, modes or storyboard keys.
+- Local Git blob/diff reads, cached slide chart data, source-row checks for CSV comparisons
+  and private narration/caption review. The key audit recognizes explicit no-capture choices.
+- Narrative guidance, four runnable HyperFrames treatments and three synthetic test scenarios.
+- Separate CLI, skill and registry diagnostics with shadow detection. The consented
+  `hyperframes-skill` fix now restores a fresh project-only pinned set instead of updating
+  global skills from the upstream tip.
+
 - `compat/ecosystem-pin.json` records the last upstream commit the registry was verified against
   (`207c8a4`, the commit immediately before the retirement).
 - `test/install_ecosystem.py --pinned` installs that commit, and `--ref <commit|tag|branch>`

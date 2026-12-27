@@ -22,7 +22,14 @@ when stated; they are not confirmed choices merely because they appear in this i
 
 ## Step 0.1: Empathize — Understand the Audience
 
-**Ask how to gather context for the requested subject:**
+If the request selects material, research those inputs together per `workflows/research.md`.
+Skip the input picker when answered. A folder of documents needs no repository. For an
+engineering or briefing intent use `reasoning/narratives.md` to identify the evidence needed.
+Ask only for missing material scope, audience, permissions or outcome. In Steps 0.1–0.3
+read back answered items, adapt product/features/CTA to subject/findings/decision or task,
+and omit irrelevant questions. Keep the existing choice and approval checkpoints.
+
+**Otherwise ask how to gather context for the requested subject:**
 
 ```json
 {
@@ -49,7 +56,8 @@ unrelated features just because they appear in recent commits.
 
 These are orientation reads, not the scope of the investigation; run only the applicable ones:
 ```bash
-git -C "$SOURCE_DIR" log --oneline -100
+git -C "$SOURCE_DIR" rev-parse --verify HEAD
+git -C "$SOURCE_DIR" --literal-pathspecs log --oneline -10 -- "$FEATURE_PATH"
 head -80 "$SOURCE_DIR/README.md"
 head -30 "$SOURCE_DIR/package.json"
 ```
@@ -196,6 +204,9 @@ when applicable, the proposed scenario inventory. Omit unused scenario sections;
 original request only in `project-plan.md`. Do not write a placeholder context during intake.
 
 ## Checkpoint
+
+For research projects, present the private summary, intended audience, proposed qualifications,
+omissions and unresolved conflicts here. Confirm the interpretation, not just a list of IDs.
 
 > "Here's the proposed video about your requested subject:
 > [Summary of subject, audience, goal, depth, and expected result from context.md]

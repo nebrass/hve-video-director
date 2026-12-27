@@ -7,6 +7,14 @@ This repo **is an agent skill** (`hve-video-director`) that runs on both **GitHu
 The renderer is **HyperFrames** (HTML + GSAP, rendered via headless Chromium). React/Remotion are **not** used.
 
 **Request scope matters.** The prompt defines subject, scenario, depth, and expected result.
+For source-led requests `workflows/research.md` and `reasoning/narratives.md` guide the
+director, not workers. `scripts/read_source.py` reads one untrusted export or named Git blob;
+`scripts/research.py` checks evidence type, CSV values, frame mappings and optional requirements.
+Its caption view is read-only, not an approval. Only phase stamps
+carry evidence bindings; never change brief consent, worker packets or legacy prerequisites.
+`scripts/ecosystem.py` checks registry files in runtime order. The consented companion fix
+uses the existing pinned installer in a new source-local `.hve-ecosystem/`, never global skills.
+
 Phase 0 focuses on that feature/product; Phase 1 preserves the requested coverage rather than
 forcing a generic tour. Store original request/source provenance as single-line JSON strings
 outside the Creative Brief in `project-plan.md`; do not create an intake `context.md`.

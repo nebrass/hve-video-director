@@ -98,6 +98,8 @@ fingerprints make the affected phase stamps stale.
 
 ## Video Request
 
+Private provenance: exclude this plan, research and working documents from public delivery.
+
 - Original request (JSON): {JSON-encoded complete video request}
 - Source locator (JSON): {JSON-encoded path relative to this video workspace, or ""}
 

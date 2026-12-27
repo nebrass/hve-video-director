@@ -15,6 +15,11 @@ Distinguish user-stated requirements, proposals grounded in evidence, and inform
 specified. Do not repeat or rewrite the original prompt here. This interpretation is not a
 Creative Brief confirmation.
 
+For a researched film, append `[C1]` etc. to each supported finding here, including the
+source-evidence cells below when relevant. Summarize qualifications, missing evidence and
+audience restrictions. Keep excerpts in `.hve/research.json`. For a document-only subject
+omit inapplicable product fields and use findings, decision and requested action instead.
+
 ## Product
 - **Name:** {name}
 - **URL:** {url}

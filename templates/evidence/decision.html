@@ -1,0 +1,35 @@
+<template id="decision-template">
+  <div data-composition-id="decision" data-width="1920" data-height="1080">
+    <section class="study" id="decision-beat">
+      <header><strong>CACHE STUDY &nbsp;/&nbsp; DECISION REQUEST</strong><span>PROPOSAL &nbsp; 04</span></header>
+      <h1>Approve a one-region pilot.</h1>
+      <div class="gap"><em>24 ms</em><div>above the target</div></div>
+      <div class="trade">Limit exposure to one region.<br>Budget for monitoring.</div>
+      <svg width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="The interval from the 60 ms goal to the 84 ms test result">
+        <g class="range">
+          <path d="M930 583 H1650" stroke="#ffd18e" stroke-width="5" fill="none"/>
+          <path d="M930 560V606" stroke="#ffd18e" stroke-width="7"/>
+          <circle cx="1650" cy="583" r="15" fill="#68edca"/>
+          <g text-anchor="middle" font-size="34">
+            <text x="930" y="665" fill="#ffd18e">60 ms goal</text>
+            <text x="1650" y="665" fill="#68edca">84 ms test</text>
+          </g>
+        </g>
+      </svg>
+      <footer><strong>Recheck p95 before expanding.</strong><span>Not a rollout approval</span></footer>
+    </section>
+    <style>
+      #decision-beat .gap { position:absolute; left:188px; top:350px; font-size:52px; }
+      #decision-beat .gap em { font-size:174px; font-weight:600; letter-spacing:-9px; }
+      #decision-beat .trade { position:absolute; left:915px; top:370px; font-size:48px; line-height:1.45; }
+    </style>
+  </div>
+  <script>
+    const tl = gsap.timeline({paused:true});
+    tl.fromTo("#decision-beat .trade", {opacity:0,y:16}, {opacity:1,y:0,duration:0.54,ease:"power2.out"}, 1.5)
+      .fromTo("#decision-beat .range", {opacity:0}, {opacity:1,duration:0.46}, 3.15)
+      .fromTo("#decision-beat .gap", {opacity:0,y:20}, {opacity:1,y:0,duration:0.65,ease:"power3.out"}, 3.55)
+      .fromTo("#decision-beat footer", {opacity:0}, {opacity:1,duration:0.55}, 5.65);
+    window.__timelines.decision = tl;
+  </script>
+</template>

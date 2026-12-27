@@ -203,6 +203,15 @@ and let the packet carry the block plus this project's content instead of a from
 Hand-author only the gap. Wiring is `REGISTRY_BLOCKS`, worked through in `REGISTRY_ADD_EXAMPLE`;
 Phase 4 Step 4.2 re-uses both.
 
+For evidence-led treatments use `reasoning/narratives.md` after the registry search. If the
+block does not fit, adapt **one** corresponding `templates/evidence/` scene as the starting
+point, merging its needed theme rules into the approved design. The synthetic values, branding,
+canvas and typography are examples, not defaults. Check cleared identifiers, labels and units
+against the frame. The director alone reads `workflows/research.md` and the private evidence;
+no original request, research record, research/requirement IDs or other frames go into a packet.
+For `product_surface: none`, use the verified argument and evidence as the spine instead
+of applying the UI-specific scene mix below.
+
 **The spine of the video is the real product on screen.** Lead with capture-bearing
 scenes that frame your Phase-2 screenshots/clips with depth; the text scenes (title,
 stat, CTA) are *connective tissue between product beats*, not the substance. The Phase-2

@@ -20,6 +20,7 @@ reduction. `test_skill_dir_resolver.py` retypes a one-home probe and runs it und
 `sh`, which is why it exercised a resolver every run and still never saw this.
 """
 
+import json
 import os
 import re
 import shutil
@@ -102,7 +103,7 @@ class ResolverShellPortability(unittest.TestCase):
             cwd = Path(td) / "video output"
             cwd.mkdir()
             source = None
-            if location in {"source", "both"}:
+            if location in {"source", "both", "recovered", "stale"}:
                 source = Path(td) / "source project"
                 source.mkdir()
                 expected = make_skill(source / ".github" / "skills", skill)
@@ -113,8 +114,22 @@ class ResolverShellPortability(unittest.TestCase):
                     )
                     source = source / "packages" / "feature"
                     source.mkdir(parents=True)
-            if location in {"global", "both"}:
+            if location in {"global", "both", "recovered", "stale"}:
                 expected = make_skill(fake_home / FIXTURE_HOME_SUFFIX, skill)
+            if location in {"recovered", "stale"}:
+                local = source / ".hve-ecosystem"
+                installed = make_skill(local, skill)
+                pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
+                (local / ".hve-pin").write_text(pin["ref"] if location == "recovered" else "stale")
+                if skill != "hve-video-director":
+                    expected = installed
+                if "MEDIA_SKILL_DIR=" in block:
+                    director = fake_home / FIXTURE_HOME_SUFFIX / "hve-video-director"
+                    if not director.exists():
+                        make_skill(fake_home / FIXTURE_HOME_SUFFIX, "hve-video-director")
+                    (director / "compat").mkdir()
+                    for path in ("scripts/ecosystem.py", "compat/ecosystem-pin.json"):
+                        shutil.copyfile(ROOT / path, director / path)
 
             # The blocks legitimately run other commands (`node --version`), so the
             # resolved value is fenced by a sentinel rather than read off raw stdout.
@@ -126,6 +141,7 @@ class ResolverShellPortability(unittest.TestCase):
             )
 
             env = dict(os.environ, HOME=shell_path(fake_home, shell))
+            env["SKILL_DIR"] = shell_path(ROOT, shell)
             env.pop("ZSH_VERSION", None)  # never inherit; each shell sets its own
             env.pop("SOURCE_DIR", None)
             if source is not None:
@@ -137,6 +153,10 @@ class ResolverShellPortability(unittest.TestCase):
                 cwd=cwd,
                 env=env,
             )
+            if location == "stale":
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn("verified pin", proc.stderr)
+                return
             self.assertEqual(
                 proc.returncode,
                 0,
@@ -190,6 +210,15 @@ class ResolverShellPortability(unittest.TestCase):
             with self.subTest(doc=doc.name, var=var):
                 got, expected = self._run("bash", doc, var, skill, location="both")
                 self.assertEqual(got, expected)
+
+    def test_recovery_overrides_only_companions_from_the_bound_source(self):
+        for shell in available_shells():
+            for doc, var, skill in RESOLVERS:
+                with self.subTest(shell=shell, doc=doc.name, var=var):
+                    got, expected = self._run(shell, doc, var, skill, location="recovered")
+                    self.assertEqual(got, expected)
+                    if skill != "hve-video-director":
+                        self._run(shell, doc, var, skill, location="stale")
 
     def test_explicit_missing_source_is_not_silently_replaced(self):
         with tempfile.TemporaryDirectory() as td:

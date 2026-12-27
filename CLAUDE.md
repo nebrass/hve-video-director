@@ -9,6 +9,16 @@ This repo **is an agent skill** (`hve-video-director`) that runs on both **Claud
 The renderer is **HyperFrames** (HTML + GSAP, rendered via headless Chromium). React/Remotion are no longer used.
 
 **Prompt-driven requests.** A new request determines subject, scenario, detail, and result.
+For engineering or business videos, load `workflows/research.md` and `reasoning/narratives.md`
+on demand. Narrative intent is not a mode. The optional private `.hve/research.json` is
+maintained by `scripts/research.py`; `scripts/read_source.py` reads one selected export or Git
+blob. Classify supporting evidence independently of claim status. Keep verified CSV measurements
+separate from slide targets. `check --captions` joins cue numbers for review, not approval.
+The validator compares used evidence on phase stamps, never in the Creative Brief or audio
+identity. Frame numbers link claims to the existing storyboard without new keys. Only cleared
+facts reach a builder. `templates/evidence/` and `test/preview_evidence.py` are synthetic
+design examples, not a production record or authority to grant consent.
+
 Discovery narrows to that request; it does not turn every demo into a product tour or every promo
 into a tutorial. Original request/source provenance lives as single-line JSON strings in
 `project-plan.md` outside the exact Creative Brief; `context.md` is the completed discovery
@@ -214,7 +224,9 @@ They invoke platform tools and `ffmpeg`/`ffprobe` with argv (`caption_gen.py` us
 final-audio duration). Caption/brief Unicode operations also invoke the sibling Node helper with
 JSON stdin; Node is an existing platform prerequisite, not a new package. None invokes a shell.
 (`check_requirements.sh` is the exception by design:
-its consented `--fix` actions run `npx --yes skills add`.)
+its consented companion fix calls `scripts/ecosystem.py --recover`, which uses the existing
+pinned installer in a new source-local `.hve-ecosystem/`. This trusted companion override
+takes precedence over shadowing globals; it never changes the director search order or CI pins.)
 
 ```bash
 # Voiceover-section assembly — used by both audio paths, whoever synthesized the

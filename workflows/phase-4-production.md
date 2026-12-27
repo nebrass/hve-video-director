@@ -304,7 +304,8 @@ field from inside Phase 4.
 
 `SEAM_STAMP` and `SEAM_VERIFIER` ship inside the `motion-doctrine` skill; neither is a
 `hyperframes` subcommand. Resolve that skill's install directory the same way Step 4.7 resolves
-`hyperframes-animation`:
+`hyperframes-animation`. Restore the trusted absolute director `SKILL_DIR` first, here and
+in Step 4.7. A stale project pin stops resolution; never silently use another installation.
 
 ```bash
 # $SKILL_HOMES is the canonical home list defined in SKILL.md § Runtime Compatibility.
@@ -315,12 +316,16 @@ SKILL_HOMES="$HOME/.claude/skills|$HOME/.copilot/skills|$HOME/.agents/skills|$HO
 # zsh does not word-split unquoted $SKILL_HOMES and makes an unmatched glob fatal;
 # both make this loop silently resolve to nothing. No-ops in bash/dash/sh.
 if [ -n "${ZSH_VERSION:-}" ]; then setopt shwordsplit nullglob; fi
+if [ -n "${SOURCE_DIR:-}" ] && [ -d "$SKILL_SEARCH_DIR/.hve-ecosystem" ]; then
+  python3 -B "$SKILL_DIR/scripts/ecosystem.py" --verify-project "$SKILL_SEARCH_DIR" || exit 2
+  SKILL_HOMES=$SKILL_SEARCH_DIR/.hve-ecosystem
+fi
 DOCTRINE_SKILL_DIR=$(
   OLD_IFS=$IFS
   IFS='|'
   for h in $SKILL_HOMES; do
     case "$h" in (/*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; (*) h="$SKILL_SEARCH_DIR/$h";; esac
-    [ -d "$h/motion-doctrine" ] && { echo "$h/motion-doctrine"; break; }
+    [ -f "$h/motion-doctrine/SKILL.md" ] && { echo "$h/motion-doctrine"; break; }
   done
   IFS=$OLD_IFS
 )
@@ -494,6 +499,13 @@ npx hyperframes snapshot . --at 2.5,7,12,18,24,30
 
 Then **Read each PNG `snapshot` writes to the project's snapshots directory** and confirm, scene by scene, that the frame shows what the storyboard calls for — correct screenshot, correct clip footage, correct copy. These are headless-Chrome stills (no `ffmpeg`, no rendered MP4 needed — the render doesn't exist until Phase 5). Do not advance until every scene's hero frame matches its storyboard intent.
 
+For engineering and briefing scenes also sample just inside the beginning and end of each
+scene, on both sides of each boundary and during each overlap. Use actual composition times,
+including the trimmed or retimed windows. Follow `reasoning/narratives.md` → Visual review.
+For research projects compare each mapped frame, not only the hero, with the private evidence
+and record factual and disclosure findings at this checkpoint. Never send private artifacts
+or unredacted stills to an optional critique service.
+
 **Capture-coverage backstop:** if `product_surface: ui`, confirm at least one hero frame shows a real on-screen capture (the product framed) — this is the visual confirmation of the Phase-3 capture-coverage gate (`SKILL.md` § Entry Modes → `jump`). A promo/showcase whose hero frames are all text/CTA means the spine never made it on screen; return to Phase 3.
 
 **Theme backstop:** confirm every hero frame, browser/terminal mockup, clip matte, root canvas, and
@@ -602,12 +614,16 @@ SKILL_HOMES="$HOME/.claude/skills|$HOME/.copilot/skills|$HOME/.agents/skills|$HO
 # zsh does not word-split unquoted $SKILL_HOMES and makes an unmatched glob fatal;
 # both make this loop silently resolve to nothing. No-ops in bash/dash/sh.
 if [ -n "${ZSH_VERSION:-}" ]; then setopt shwordsplit nullglob; fi
+if [ -n "${SOURCE_DIR:-}" ] && [ -d "$SKILL_SEARCH_DIR/.hve-ecosystem" ]; then
+  python3 -B "$SKILL_DIR/scripts/ecosystem.py" --verify-project "$SKILL_SEARCH_DIR" || exit 2
+  SKILL_HOMES=$SKILL_SEARCH_DIR/.hve-ecosystem
+fi
 ANIM_SKILL_DIR=$(
   OLD_IFS=$IFS
   IFS='|'
   for h in $SKILL_HOMES; do
     case "$h" in (/*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; (*) h="$SKILL_SEARCH_DIR/$h";; esac
-    [ -d "$h/hyperframes-animation" ] && { echo "$h/hyperframes-animation"; break; }
+    [ -f "$h/hyperframes-animation/SKILL.md" ] && { echo "$h/hyperframes-animation"; break; }
   done
   IFS=$OLD_IFS
 )

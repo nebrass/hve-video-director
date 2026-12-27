@@ -222,6 +222,24 @@ case "$SCRIPT_PATH" in
   ?*) LANGUAGE_TOOL="./language_tools.mjs" ;;
   *) LANGUAGE_TOOL="" ;;
 esac
+ECOSYSTEM_TOOL="${LANGUAGE_TOOL%language_tools.mjs}ecosystem.py"
+RECOVERY='python3 "$SKILL_DIR/scripts/ecosystem.py" --recover'
+if [ -d .hve-ecosystem ]; then
+  COMPANION_HOMES="$PWD/.hve-ecosystem"
+else
+  COMPANION_HOMES="$SKILL_HOMES"
+fi
+
+probe_references() {
+  if [ -n "$LANGUAGE_TOOL" ] && [ -f "$ECOSYSTEM_TOOL" ] && command -v python3 >/dev/null 2>&1; then
+    # Pass each path separately so Git Bash converts every path for native Windows Python.
+    local -a homes
+    IFS='|' read -r -a homes <<< "$COMPANION_HOMES"
+    python3 -B "$ECOSYSTEM_TOOL" --homes "${homes[@]}"
+  else
+    printf 'cannot check references; run the installed checker with Python 3'
+  fi
+}
 LANGUAGE_PROBE_REASON=""
 LANGUAGE_PROBE_FIX=""
 
@@ -262,7 +280,7 @@ probe_language_runtime() {
 find_skill_home() {
   local name="$1" home old_ifs="$IFS"
   IFS='|'
-  for home in $SKILL_HOMES; do
+  for home in $COMPANION_HOMES; do
     if [ -f "$home/$name/SKILL.md" ]; then
       IFS="$old_ifs"
       printf '%s' "$home"
@@ -536,20 +554,15 @@ run_selected_fixes() {
         fi
         ;;
       hyperframes-skill)
-        if find_skill_home hyperframes >/dev/null 2>&1; then
-          ok "hyperframes skill already ready — no action needed"
-        elif ! command -v npx >/dev/null 2>&1; then
-          warn "hyperframes-skill fix not run — npx is unavailable"
-          hint "reinstall Node.js >= 22.12 from https://nodejs.org/"
+        if [[ "$(probe_references 2>/dev/null)" == ready:* ]] && find_skill_home hyperframes >/dev/null; then
+          ok "HyperFrames references already ready — no action needed"
+        elif [ -n "$LANGUAGE_TOOL" ] && [ -f "$ECOSYSTEM_TOOL" ] && python3 -B "$ECOSYSTEM_TOOL" --recover \
+            && [ -f .hve-ecosystem/.hve-pin ]; then
+          COMPANION_HOMES="$PWD/.hve-ecosystem"
+          ok "Installed the pinned project companions"
         else
-          printf '  %sinstalling hyperframes skill…%s\n' "$DIM" "$RST"
-          if npx --yes skills add heygen-com/hyperframes --global --yes \
-            >/dev/null 2>&1; then
-            ok "hyperframes-skill fix command completed"
-          else
-            warn "hyperframes-skill fix failed"
-            hint "npx --yes skills add heygen-com/hyperframes --global --yes"
-          fi
+          warn "hyperframes-skill fix unavailable or failed; use the installed director checkout"
+          hint "$RECOVERY"
         fi
         ;;
       whisper)
@@ -770,16 +783,25 @@ collect_checks() {
   if [ -n "$found" ]; then
     add_check hyperframes-skill "hyperframes skill" required ready "3,4" \
       "found in $found" "" safe-user hyperframes-skill \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (required for Phases 3–4)" \
       "hyperframes skill ($found)"
   else
     add_check hyperframes-skill "hyperframes skill" required blocked "3,4" \
       "not found in any canonical skill home" "" safe-user hyperframes-skill \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (required for Phases 3–4)" \
       "hyperframes skill — not found"
   fi
+
+  capture_line found probe_references 2>/dev/null || found="could not read installed registry"
+  case "$found" in
+    ready:*) add_check hyperframes-references "HyperFrames registry" recommended ready "1,3,4,5" \
+      "$found" "" none "" "$RECOVERY" "Companion references" "$found" ;;
+    *) add_check hyperframes-references "HyperFrames registry" recommended degraded "1,3,4,5" \
+      "$found; resolve required symbols before use" "" safe-user hyperframes-skill "$RECOVERY" \
+      "Companion references" "HyperFrames registry — $found" ;;
+  esac
 
   capture_exact found find_skill_home gsap 2>/dev/null || found=""
   if [ -n "$found" ]; then
@@ -798,15 +820,15 @@ collect_checks() {
   capture_exact found find_skill_home motion-doctrine 2>/dev/null || found=""
   if [ -n "$found" ]; then
     add_check motion-doctrine-skill "motion-doctrine skill" recommended ready "4" \
-      "found in $found; the seam law, the master-seam stamper, and the numeric seam gate are available to Phase 4" \
+      "found in $found; verify Phase 4 seam tools against the registry report" \
       "" manual-online "" \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (Phase 4 seams)" "motion-doctrine skill ($found)"
   else
     add_check motion-doctrine-skill "motion-doctrine skill" recommended degraded "4" \
       "not found in any canonical skill home; Phase 4 hand-authors every transition and must report each boundary as unverified" \
       "" manual-online "" \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (Phase 4 seams)" \
       "motion-doctrine skill — not found (Phase 4 seams are hand-authored and go unverified)"
   fi
@@ -814,15 +836,15 @@ collect_checks() {
   capture_exact found find_skill_home media-use 2>/dev/null || found=""
   if [ -n "$found" ]; then
     add_check media-use-skill "media-use skill" recommended ready "5" \
-      "found in $found; the delegated audio engine (voiceover, music bed, and effects in one request, with word timestamps) is available" \
+      "found in $found; verify Phase 5 audio tools against the registry report" \
       "" manual-online "" \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (Phase 5 audio)" "media-use skill ($found)"
   else
     add_check media-use-skill "media-use skill" recommended degraded "5" \
       "not found in any canonical skill home; Phase 5 has no delegated acquisition — narration must come from hyperframes tts on an explicitly confirmed local voice and the music bed must be user-provided, then scripts/generate_voiceover.py --assemble-only places the sections" \
       "" manual-online "" \
-      "npx --yes skills add heygen-com/hyperframes --global --yes" \
+      "$RECOVERY" \
       "Companion skills (Phase 5 audio)" \
       "media-use skill — not found (Phase 5 needs a confirmed local voice and a user-provided music bed)"
   fi
