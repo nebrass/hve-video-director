@@ -287,7 +287,8 @@ class WorkerTests(ShotCase):
         state = jobs.status(self.root, self.identifier)
         self.assertEqual(state["state"], "ready")
         self.assertLessEqual(state["remaining"], 59.96)
-        self.assertLessEqual(budgets[0], 60)
+        # Two readings on one tick of a coarse clock can round to just over 60.
+        self.assertLess(budgets[0], 60.001)
         folder = self.root / self.identifier
         c.write(folder / "state.json", dict(c.read(folder / "state.json"), remaining=0))
         with self.assertRaisesRegex(ValueError, "exhausted"):
