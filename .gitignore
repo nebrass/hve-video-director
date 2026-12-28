@@ -51,6 +51,7 @@ test/*
 !test/preview_blender.py
 !test/pin_blender.py
 !test/verify_film_checks.py
+!test/verify_gsap_sri.py
 !test/unit/
 test/unit/__pycache__/
 

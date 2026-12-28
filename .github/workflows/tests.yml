@@ -130,39 +130,13 @@ jobs:
       # This step does the half that needs the network: fetch the pinned version
       # and recompute its SRI hash. A mismatch means the browser refuses GSAP and
       # every scene renders with no animation — silent until the Phase 4/5 gate.
+      # The script documents which CDN answers fail, fall back or only warn.
       #
       # `example/` is not involved: it is a record of a render that happened and
       # stays on the version it was rendered against.
       - name: The pinned GSAP SRI hash belongs to the pinned version
         if: always()
-        run: |
-          v=$(python3 -c 'import json;print(json.load(open("gsap-pin.json"))["version"])')
-          want=$(python3 -c 'import json;print(json.load(open("gsap-pin.json"))["integrity"])')
-          url="https://cdn.jsdelivr.net/npm/gsap@$v/dist/gsap.min.js"
-
-          # A CDN outage must not read as a passing hash — but a 404 is not an outage,
-          # it is a pin naming a version that does not exist, and treating any curl
-          # failure as "unverified" let exactly that exit green. Separate the two.
-          code=$(curl -sSL --retry 5 --retry-delay 3 -w '%{http_code}' -o /tmp/gsap.min.js "$url" || echo 000)
-          if [ "$code" = "404" ] || [ "$code" = "403" ]; then
-            echo "gsap@$v is not published at $url (HTTP $code)."
-            echo "The pin names a version that does not exist; every scene would load without animation."
-            exit 1
-          fi
-          if [ "$code" != "200" ]; then
-            echo "::warning::could not fetch $url (HTTP $code) — SRI correspondence UNVERIFIED this run"
-            exit 0
-          fi
-
-          got="sha384-$(openssl dgst -sha384 -binary /tmp/gsap.min.js | base64)"
-          if [ "$got" != "$want" ]; then
-            echo "SRI mismatch for gsap@$v"
-            echo "  pinned in gsap-pin.json: $want"
-            echo "  computed from the CDN:   $got"
-            echo "Scenes would load without animation. Recompute per gsap-pin.json § recompute."
-            exit 1
-          fi
-          echo "gsap@$v SRI verified against the CDN"
+        run: python3 test/verify_gsap_sri.py
 
   # The pointer-validity suite and the storyboard extra-keys probes skip on a
   # machine without the HyperFrames ecosystem — correct on a contributor's
