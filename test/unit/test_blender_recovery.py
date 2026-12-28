@@ -24,9 +24,9 @@ class RecoveryTests(ShotCase):
             self.addCleanup(patch.stop)
 
     def blender(self, *, log=b"", report=True, error=None):
-        def run(cmd, *, cwd, stdout, timeout, **_):
+        def run(cmd, *, cwd, stdout, **_):
             numbers = c.read(cwd / "request.json")["numbers"]
-            self.calls.append((numbers, timeout))
+            self.calls.append(numbers)
             for n in numbers:
                 (cwd / f"{n:06}.png").write_bytes(b"frame")
             if report:
@@ -34,8 +34,11 @@ class RecoveryTests(ShotCase):
             stdout.write(log)
             if error:
                 raise error
-            return SimpleNamespace(returncode=0)
-        return mock.patch.object(local.subprocess, "run", side_effect=run)
+            process = mock.MagicMock(returncode=0)
+            process.__enter__.return_value = process
+            process.poll.return_value = 0
+            return process
+        return mock.patch.object(local.subprocess, "Popen", side_effect=run)
 
     def execute(self, **options):
         return local.execute(Path("blender"), self.cache, SPEC, 60, **options)
@@ -49,7 +52,7 @@ class RecoveryTests(ShotCase):
             self.assertEqual(c.read(self.cache / "frames.json"), {})
         with self.blender():
             self.execute()
-        self.assertEqual(self.calls[-1][0], [1, 2, 3, 4])
+        self.assertEqual(self.calls[-1], [1, 2, 3, 4])
 
     def test_admissible_interruption_keeps_its_frames(self):
         with self.blender(report=False, error=subprocess.TimeoutExpired("blender", 60)), \
@@ -57,7 +60,7 @@ class RecoveryTests(ShotCase):
             self.execute()
         with self.blender():
             self.execute()
-        self.assertEqual(self.calls[-1][0], [])
+        self.assertEqual(self.calls[-1], [])
 
     def test_sample_without_timing_is_rendered_again(self):
         with self.blender(report=False, error=subprocess.TimeoutExpired("blender", 60)), \

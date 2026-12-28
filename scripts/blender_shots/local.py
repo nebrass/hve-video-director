@@ -59,9 +59,24 @@ def invoke(executable, folder, request, timeout):
     }}
     env.update(BLENDER_USER_CONFIG=str(folder / "config"), PYTHONDONTWRITEBYTECODE="1")
     with tempfile.TemporaryFile() as log:
+        deadline = time.monotonic() + timeout
         try:
-            result = subprocess.run(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
-                                    stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+            with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
+                                  stdout=log, stderr=subprocess.STDOUT) as result:
+                try:
+                    while result.poll() is None:
+                        require(not (folder / "cancelled").exists(), "render cancelled")
+                        left = deadline - time.monotonic()
+                        if left <= 0:
+                            raise subprocess.TimeoutExpired(["Blender"], timeout)
+                        try:
+                            result.wait(timeout=min(.5, left))
+                        except subprocess.TimeoutExpired:
+                            pass
+                finally:
+                    if result.poll() is None:
+                        result.kill()
+                        result.wait()
         finally:
             # Also after a timeout: a retry cannot see this log, so leave it nothing to reuse.
             log.seek(0)
@@ -121,11 +136,20 @@ def current_job(project, sid, stage):
     return job(project, sid, stage, shot)
 
 
-def begin(project, sid, stage):
+def begin(project, sid, stage, *, transfer=False):
     with locked(project):
         task = current_job(project, sid, stage)
+        pending = directory(project, sid, stage) / "pending.json"
+        if pending.exists():
+            require(not transfer, "an attempt is pending; reconcile it, then --resume or retire it")
+            require(not read(pending).get("transfer"), "reconcile and retire the transferred attempt first")
+        if transfer:
+            task["transfer"] = True
+        release = releases.pinned(project)
+        if release:
+            task["release"] = release
         task["attempt"] = uuid.uuid4().hex
-        write(directory(project, sid, stage) / "pending.json", task)
+        write(pending, task)
         return task
 
 
@@ -169,9 +193,13 @@ def execute(executable, folder, spec, seconds, *, sample=False):
     hashes = read(index) if index.exists() else {}
     missing = []
     for n in wanted:
+        require(not (folder / "cancelled").exists(), "render cancelled")
+        remaining(deadline)
         path = folder / f"{n:06}.png"
         if str(n) in hashes and path.is_file() and checksum(path) == hashes[str(n)]:
             continue
+        hashes.pop(str(n), None)
+        path.unlink(missing_ok=True)
         missing.append(n)
     if sample and not (folder / "response.json").is_file():
         missing = wanted  # The cached frame has no timing without its report.

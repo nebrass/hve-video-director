@@ -5,6 +5,7 @@ import argparse
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 from blender_shots.contract import decide, decision, require, verified
@@ -18,12 +19,20 @@ def main():
         "linux-x64.tar.xz", "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.zip", "windows-arm64.zip"))
     for name in ("enable", "decline", "approve"):
         actions.add_parser(name).add_argument("--confirmed", action="store_true", required=True)
-    for name in ("probe", "render", "sample", "check"):
+    for name in ("probe", "render", "sample", "check", "export", "import", "retire"):
         cmd = actions.add_parser(name)
         if name != "probe":
             cmd.add_argument("shot")
             cmd.add_argument("--stage", choices=("draft", "final"), required=True)
-        if name != "check":
+        if name == "export":
+            cmd.add_argument("--confirmed-transfer", action="store_true", required=True)
+            cmd.add_argument("--resume", action="store_true")
+        elif name == "import":
+            cmd.add_argument("archive", type=Path)
+        elif name == "retire":
+            cmd.add_argument("identifier")
+            cmd.add_argument("--confirmed-stopped", action="store_true", required=True)
+        elif name != "check":
             cmd.add_argument("--blender")
             cmd.add_argument("--offline", action="store_true", help="skip public release metadata")
     args = parser.parse_args()
@@ -33,6 +42,9 @@ def main():
         choice = "enabled" if args.action == "enable" else "declined"
         decide(project, choice)
         return {"choice": choice}
+    if args.action == "retire":
+        from blender_shots.jobs import retire
+        return retire(project, args.shot, args.stage, args.identifier)
     require(decision(project)["choice"] in ("enabled", "approved"), "Blender not enabled")
     from blender_shots import releases
     from blender_shots.local import bound, current_job, probe, render
@@ -44,6 +56,11 @@ def main():
         return {"approved": sorted(decision(project)["shots"])}
     if args.action == "probe":
         return probe(args.blender, pin=releases.pinned(project), offline=args.offline)
+    if args.action in ("export", "import"):
+        from blender_shots import jobs
+        if args.action == "export":
+            return jobs.export(project, args.shot, args.stage, retry=args.resume)
+        return jobs.accept(project, args.shot, args.stage, args.archive)
     if args.action == "check":
         task = current_job(project, args.shot, args.stage)
         return {"verified": verified(project, args.shot, args.stage, task)}
@@ -53,5 +70,6 @@ def main():
 if __name__ == "__main__":
     try:
         print(json.dumps(main(), sort_keys=True))
-    except (OSError, ValueError, KeyError, RuntimeError, TypeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError, TypeError, zipfile.BadZipFile,
+            subprocess.SubprocessError) as error:
         sys.exit(f"Blender: {error}")

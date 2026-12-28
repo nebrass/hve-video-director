@@ -573,6 +573,14 @@ Omit `--blender` for the flat proof alone. Inspect `flat/` and `film/` for `prev
 and `contact.png`, and `private/` for editable scenes, audit samples and provenance.
 No approvals, production narration or cloud credentials are involved.
 
+**Different render machine:** follow the [portable worker protocol](workflows/blender-worker.md).
+For example: `/hve-video-director Explain the replica layout. Render the approved cutaway
+on my existing studio workstation, with no paid resources. Keep all labels and UI local.`
+Only the worker needs Blender. It resolves the latest stable version for new work and
+honors a pinned project or interrupted job on resume. It accepts a bounded procedural job, never an uploaded
+script or `.blend`. To reproduce a real separate-process test locally:
+`python3 -B test/unit/test_blender_worker.py --live` (append an executable path to override discovery).
+
 ## Languages
 
 Language choices come from the **actual generation provider/model's current capabilities**, not

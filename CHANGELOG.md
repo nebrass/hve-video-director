@@ -14,6 +14,11 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Portable illustration worker: idempotent job intake, bounded execution, status,
+  cancellation, verified result import and job-owned cleanup without shared paths.
+- Worker device listing and one-frame samples, owner-only job folders, build-locked resumes,
+  confirmed recovery of dead workers and retirement of transferred attempts.
+
 - Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
   per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.
 - Default to the latest stable Blender release, with numeric discovery, explicit offline

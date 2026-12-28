@@ -6,6 +6,7 @@ import math
 import os
 import re
 import tempfile
+import time
 import uuid
 from contextlib import contextmanager
 from decimal import Decimal, ROUND_CEILING
@@ -70,17 +71,26 @@ def write(path, data):
 
 
 @contextmanager
-def locked(project):
+def locked(project, wait=0):
+    """Exclusive across processes. Fail at once unless the caller can afford to wait."""
     path = own(project, ".hve/blender.lock")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with path.open("a+b") as handle:
-        if os.name == "nt":
-            import msvcrt
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        give_up = time.monotonic() + wait
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= give_up:
+                    raise
+                time.sleep(.05)
         yield
 
 

@@ -28,6 +28,8 @@ containers, virtual machines and headless graphics as feature checks, not guaran
 WSL uses Linux binaries; a Windows machine is a separate target, never a drive-letter
 substitution. No working target: show a concrete 2D, earned Three.js or supplied alternative.
 Do not install software, downgrade quality or assume a CPU fallback.
+For an explicitly selected other machine with the same trusted installation, use the
+[portable worker handoff](blender-worker.md). Local Blender is not required for this route.
 
 Use actual perspective, material or occlusion needs. Keep existing camera names, record a
 considered but rejected browser runtime as usual. A generated hero consumes the same budget
