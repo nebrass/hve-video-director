@@ -822,9 +822,10 @@ automated.
 - **Probe — automated where the ecosystem is required.** The newer copy names the
   `x-hyperframes-studio-key` header. Phase 4 greps for it, and `test_ecosystem_required.py` holds the
   installed copy to the same string. `test/verify_film_checks.py` runs the installed copy on a film
-  with clips, which is what catches the next change of this kind. Measured 2026-12-28 on the 0.5.0 film: the older copy on 0.9.21
-  (pass), 0.9.22 and 0.10.58 (fail); the newer on 0.9.23 and 0.10.10 (stops), and
-  ten versions from 0.10.11 to 0.10.58 (pass). 0.10.59 and later were not run.
+  with clips, which is what catches the next change of this kind. Measured 2026-12-28 on the 0.5.0
+  film: the older copy on 0.9.21 (pass), 0.9.22 and 0.10.58 (fail); the newer on 0.9.23 and 0.10.10
+  (stops), and ten versions from 0.10.11 to 0.10.58 (pass). On the test film, in CI: the newer copy
+  on 0.10.79 (pass). 0.10.59 to 0.10.78 were not run.
 
 ### `TRANSCRIBE_MODEL_DEFAULT` — English-only recognition is not translation
 
