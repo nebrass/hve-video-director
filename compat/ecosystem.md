@@ -880,6 +880,16 @@ installs upstream's default branch instead and is the relayout alarm. The two ex
 lock above cannot do either job: it holds no commit, so it can neither reproduce a working install
 nor say when upstream moved.
 
+**One skill from a later commit.** `skill_refs` in the same file names skills that `--pinned`, and
+so the project repair, take from a later commit than `ref`. The pin is fixed and the CLI is not, so
+a pinned script that drives the CLI can stop working while `ref` cannot move past the retirement.
+`motion-doctrine` is the only entry: the `SEAM_VERIFIER` at `ref` reads the page before the player's
+seek has finished, and cannot reach a preview that asks for the Studio key. `SEAM_GATE_REFERENCE`
+owns the description of the false failures. Add an entry only when every registered path of that
+skill still resolves at the later commit and the script has run on a real film; remove it once `ref`
+moves past it. The entries are part of the `.hve-pin` marker, so a set restored before one changed
+no longer matches and has to be restored again.
+
 **Known drift.** The pin file's `known_drift` lists the upstream changes a person has already
 looked at and not yet migrated: skills upstream retired and files it removed from a surviving
 skill. The nightly job runs `python3 test/install_ecosystem.py --accept-known-drift`, which

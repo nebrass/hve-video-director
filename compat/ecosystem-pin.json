@@ -6,6 +6,10 @@
   "verified_with": "HVE_REQUIRE_ECOSYSTEM=1 bash test/run.sh — 519 tests, 0 failures",
   "superseded_by": "688229314fb219c4317351c25483ecc3c56a519b",
   "note": "Last upstream commit at which every skillPath in skills-lock.json and every row of compat/ecosystem.md resolves. The next commit (heygen-com/hyperframes#5651) retired the domain skills this registry points into. Move this pin only together with a registry migration, never on its own.",
+  "skill_refs": {
+    "motion-doctrine": "39d059e7f760e7961edc8ec75cfaae4243a4a1e8"
+  },
+  "skill_refs_note": "Skills taken from a later commit of the same source, because the copy at `ref` no longer works with the current CLI, which is not pinned. motion-doctrine: its seam gate read the page before the player's seek had finished, so correct transitions beside a video failed (CLI 0.9.22 and later, heygen-com/hyperframes#7378, repaired in #7454), and it sends no Studio key, which CLI 0.10.59 and later require (#10368, repaired in #10609). Between the two commits only that script and its reference page changed. Verified 2026-12-28 with CLI 0.10.40, 0.10.45, 0.10.57 and 0.10.58; 0.10.59 and later rest on upstream's own report. Remove an entry when `ref` moves past it.",
   "known_drift": {
     "recorded": "2026-11-19",
     "retired_skills": [

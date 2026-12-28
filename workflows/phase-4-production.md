@@ -477,6 +477,12 @@ Read the report per seam rather than only the exit code:
 - **FAIL** — a real seam defect; `SEAM_GATE_REFERENCE` enumerates exactly what the gate measures
   and why each measurement fails. Fix the **ledger row**, re-stamp (Step 4.5), and re-run; never
   hand-patch a stamped tween.
+- **A copy older than the CLI** — rule this out before editing any row. It fails correct seams or
+  never reaches its preview. `SEAM_GATE_REFERENCE` describes the false failures; an installed page
+  that says nothing about an asynchronous seek belongs to such a copy. With the user's consent to
+  the download, run `python3 -B "$SKILL_DIR/scripts/ecosystem.py" --recover` in the source folder,
+  re-resolve `DOCTRINE_SKILL_DIR`, and re-run. Declined or unavailable: report the boundaries as
+  unverified, never as failed or passed.
 - **WARN** — most often a speed mismatch. Judge it against the beat, but never silence it by
   editing the ledger to match the measurement.
 - **`0 seams`** — not a pass. It means nothing was ledgerable; say so explicitly at the checkpoint.

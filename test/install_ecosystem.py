@@ -22,6 +22,10 @@ the tip stays the default and stays in CI, on a schedule: a pin without a drift
 job is how a relayout goes unnoticed, and a drift job without a pin is how it
 blocks everything else.
 
+The pin file's `skill_refs` names skills `--pinned` takes from a later commit. The
+CLI is not pinned, so a pinned script that drives it can stop working while the pin
+itself cannot move. Only the named skill moves, and only to a full commit id.
+
 `--accept-known-drift` is what the drift job runs. It installs the tip, and
 takes only the skills and files listed under `known_drift` in the pin file from
 the pinned commit. Drift that is already recorded therefore passes, and drift
@@ -131,6 +135,33 @@ def read_known_drift(pin_file=None):
     return frozenset(retired), tuple(removed)
 
 
+def read_skill_refs(pin_file=None, lock=None):
+    """Return {skill: commit} for skills the pin takes from a later commit.
+
+    Checked against the lock so an entry can neither pin nothing nor reach a source
+    the pin does not cover.
+    """
+    pin_file = pin_file or PIN_FILE
+    source, _ = read_pin(pin_file)
+    refs = json.loads(pin_file.read_text(encoding="utf-8")).get("skill_refs", {})
+    if not isinstance(refs, dict):
+        raise ValueError(f"{pin_file}: skill_refs must be an object of skill to commit")
+    if lock is None:
+        lock = json.loads((ROOT / "skills-lock.json").read_text(encoding="utf-8"))
+    for name, ref in refs.items():
+        if lock["skills"].get(name, {}).get("source") != source:
+            raise ValueError(
+                f"{pin_file}: skill_refs names {name!r}, which skills-lock.json does "
+                f"not install from {source}"
+            )
+        if not isinstance(ref, str) or not FULL_COMMIT.fullmatch(ref):
+            raise ValueError(
+                f"{pin_file}: skill_refs must give {name!r} a full 40-character "
+                f"commit id, not {ref!r}"
+            )
+    return refs
+
+
 def inside(path, root):
     """True when `path`, with every symlink followed, is within checkout `root`."""
     try:
@@ -206,7 +237,8 @@ def main(argv=None):
         "--pinned",
         action="store_true",
         help="install the commit recorded in compat/ecosystem-pin.json — the "
-        "last one this registry was verified against",
+        "last one this registry was verified against — with any skill listed "
+        "under `skill_refs` taken from its own later commit",
     )
     which.add_argument(
         "--accept-known-drift",
@@ -232,10 +264,11 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 2
-    refs = {}
+    refs, skill_refs = {}, {}
     if args.pinned:
         try:
             pin_source, pin_ref = read_pin()
+            skill_refs = read_skill_refs()
         except ValueError as error:
             print(f"cannot install the pinned ecosystem: {error}", file=sys.stderr)
             return 2
@@ -298,13 +331,19 @@ def main(argv=None):
                     ref=args.ref or refs.get(source),
                 )
             print(f"{source} @ {resolved_commit(src)}")
+            newer = {}
+            for ref in sorted({skill_refs[name] for name in skills if name in skill_refs}):
+                newer[ref] = Path(tmp) / (source.replace("/", "__") + "@" + ref)
+                checkout(f"https://github.com/{source}.git", newer[ref], ref=ref)
+            for name in sorted(skill_refs.keys() & skills.keys()):
+                print(f"{name} @ {resolved_commit(newer[skill_refs[name]])} (later than the pin)")
             pin_src = None
             if source == pin_source:
                 pin_src = Path(tmp) / (source.replace("/", "__") + "@pin")
                 checkout(f"https://github.com/{source}.git", pin_src, ref=pin_ref)
                 print(f"{source} @ {resolved_commit(pin_src)} (pinned, for known drift)")
             for name, meta in sorted(skills.items()):
-                skill_dir = skill_dir_in(src, meta)
+                skill_dir = skill_dir_in(newer.get(skill_refs.get(name), src), meta)
                 if skill_dir is None:
                     escaping.append(f"{name} ({meta['skillPath']})")
                     continue
