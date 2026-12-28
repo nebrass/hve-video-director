@@ -13,9 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carried a seam gate from 2026-10-21. From CLI 0.9.22 it read the page before a video had finished
   seeking, so correct transitions beside a clip failed: three of the four zooms in the 0.5.0 film.
   Upstream also reports that from CLI 0.10.59 that copy cannot start for any film. The pin can now
-  take a named skill from a later commit (`skill_refs`), and `motion-doctrine` comes from the one
-  that repaired both. A `.hve-ecosystem/` restored by 0.5.0 or earlier no longer matches: move it
-  aside and accept "Restore pinned companions" again.
+  take a named skill from a later commit (`skill_refs`), and `motion-doctrine` comes from one that
+  repaired both. It needs HyperFrames CLI 0.10.11 or later. A `.hve-ecosystem/` restored by 0.5.0 or
+  earlier no longer matches: move it aside and accept "Restore pinned companions" again. Phase 4
+  warns when a globally installed copy is still the older one.
 
 ## [0.5.0] - 2026-12-28
 

@@ -802,6 +802,27 @@ automated.
   `CONTRAST_REPORT` (`hyperframes-creative`) and `SEAM_VERIFIER` / `SEAM_STAMP`
   (`motion-doctrine`) — all three are skill-resident scripts with no CLI surface.
 
+### `SEAM_GATE_CLI_SKEW` — a seam gate and a CLI of different ages reject correct films
+
+- **Local text.** `workflows/phase-4-production.md` Step 4.6 (the check before the gate and the
+  "older than the CLI" bullet).
+- **Exit.** fixed upstream in heygen-com/hyperframes#7454 and #10609. The local text goes when the
+  registry is migrated and no supported install can still carry the older copy.
+- **What.** `SEAM_VERIFIER` ships with a skill and drives a CLI that is versioned separately. The
+  copy at the pinned `ref` passes a correct film up to CLI 0.9.21. From 0.9.22 the player's seek is
+  asynchronous and that copy reads too early, so it fails seams beside a `<video>` and passes the
+  others. Upstream reports that from 0.10.59 the preview requires a Studio key, which that copy does
+  not send, so it stops with `preview server never became ready`. The newer copy needs CLI 0.10.11:
+  on an older one it stops with `is not a preview you started`.
+- **Why it matters.** The false failure names one boundary and a plausible cause, so the obvious
+  response is to edit a correct ledger until the gate passes. `SEAM_GATE_REFERENCE` describes the
+  signature as every seam failing; beside clips only, it looks like a real defect.
+- **Probe — automated where the ecosystem is required.** The newer copy names the
+  `x-hyperframes-studio-key` header. Phase 4 greps for it, and `test_ecosystem_required.py` holds the
+  installed copy to the same string. Measured 2026-12-28 on the 0.5.0 film: the older copy on 0.9.21
+  (pass), 0.9.22 and 0.10.58 (fail); the newer on 0.9.23 and 0.10.10 (stops), and
+  ten versions from 0.10.11 to 0.10.58 (pass). 0.10.59 and later were not run.
+
 ### `TRANSCRIBE_MODEL_DEFAULT` — English-only recognition is not translation
 
 - **Local text.** `workflows/phase-5-audio.md` — explicit source-language ASR with a compatible
@@ -883,12 +904,10 @@ nor say when upstream moved.
 **One skill from a later commit.** `skill_refs` in the same file names skills that `--pinned`, and
 so the project repair, take from a later commit than `ref`. The pin is fixed and the CLI is not, so
 a pinned script that drives the CLI can stop working while `ref` cannot move past the retirement.
-`motion-doctrine` is the only entry: the `SEAM_VERIFIER` at `ref` reads the page before the player's
-seek has finished, and cannot reach a preview that asks for the Studio key. `SEAM_GATE_REFERENCE`
-owns the description of the false failures. Add an entry only when every registered path of that
-skill still resolves at the later commit and the script has run on a real film; remove it once `ref`
-moves past it. The entries are part of the `.hve-pin` marker, so a set restored before one changed
-no longer matches and has to be restored again.
+`motion-doctrine` is the only entry; `SEAM_GATE_CLI_SKEW` records why. Add an entry only when every
+registered path of that skill still resolves at the later commit and the script has run on a real
+film; remove it once `ref` moves past it. The entries are part of the `.hve-pin` marker, so a set
+restored before one changed no longer matches and has to be restored again.
 
 **Known drift.** The pin file's `known_drift` lists the upstream changes a person has already
 looked at and not yet migrated: skills upstream retired and files it removed from a surviving

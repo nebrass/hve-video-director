@@ -17,6 +17,7 @@ bare-machine behavior is unchanged.
 """
 
 import os
+import re
 import shutil
 import unittest
 
@@ -73,6 +74,18 @@ class TheProvisionedJobActuallyRunsTheGuards(unittest.TestCase):
             shutil.which("node"),
             "node is not on PATH — the round-trip half of the probe needs it",
         )
+
+    def test_the_seam_gate_is_the_copy_phase_4_accepts(self):
+        """`SEAM_GATE_CLI_SKEW`: Phase 4 greps the gate for one string and calls a copy
+        without it outdated. The string is read from Phase 4, so if upstream renames it,
+        this fails here instead of every user being told a good gate is too old."""
+        phase = (pointers.ROOT / "workflows" / "phase-4-production.md").read_text(encoding="utf-8")
+        marker = re.search(r"grep -q '([^']+)' \"\$DOCTRINE_SKILL_DIR/(\S+)\"", phase)
+        self.assertIsNotNone(marker, "Phase 4 no longer checks the seam gate's age")
+        skill = pointers.resolve_skill("motion-doctrine", pointers.skill_homes())
+        gate = (skill / marker.group(2)).read_text(encoding="utf-8")
+        self.assertIn(marker.group(1), gate)
+        self.assertIn("await __player.seek", gate)
 
 
 if __name__ == "__main__":
