@@ -70,7 +70,7 @@ class ShotCase(ProjectCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"synthetic media")
         folder = c.directory(self.project, "layers", stage)
-        c.write(folder / "accepted.json", dict(key=task["key"], media=c.checksum(path)))
+        c.write(folder / "accepted.json", dict(key=task["key"], media=c.checksum(path), version="5.0.1"))
         (folder / "pending.json").unlink()
         return path
 

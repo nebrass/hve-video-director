@@ -87,7 +87,7 @@ def locked(project):
 def builder():
     pin = read(PIN)
     require(pin["version"] == 1 and len(pin["sources"]) == 2, "invalid Blender adapter pin")
-    for name in ("camera.py", "studio.py", "build.py", "local.py", "contract.py"):
+    for name in ("camera.py", "studio.py", "build.py", "local.py", "contract.py", "releases.py"):
         require(checksum(PACKAGE / name) == pin["adapters"][name], f"unverified Blender adapter: {name}")
     for source in pin["sources"]:
         require(checksum(PIN.parent / source["notice"]) == source["files"]["LICENSE"], "notice mismatch")

@@ -118,8 +118,11 @@ def build(spec):
 
 def main(folder):
     request = read(folder / "request.json")
+    if bpy.app.version_cycle != "release":
+        raise ValueError("pre-release Blender is not supported")
     if request["action"] == "probe":
         write(folder / "response.json", {"version": bpy.app.version_string, "cycles": studio.devices(bpy),
+                                        "cycle": bpy.app.version_cycle,
                                         "blender": True, "activity": "enumerated"})
         return
     spec = validate_spec(request["spec"])

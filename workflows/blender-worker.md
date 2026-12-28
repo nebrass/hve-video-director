@@ -6,7 +6,7 @@ no billable resources), time limit, who will remove the result and the local alt
 Record the decision in the private Decision Log. Do not run this path for a local-only
 film. Verify the worker operator and transport separately; a checksum is not authentication.
 
-Install the same trusted skill on both ends. Configure an existing Blender executable and
+Install the same trusted skill on both ends. Use the latest stable Blender by default and
 a dedicated, private spool on the worker. No shared paths, shell commands in jobs, downloads,
 secrets or code from the sender. A WSL controller may hand off to a Windows worker this way.
 Use the source machine's own path conventions, including on the return trip.
@@ -26,10 +26,15 @@ python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
 
 ```bash
 python3 "$WORKER" --root "$SPOOL" --max-seconds 600 submit < order.json
-python3 "$WORKER" --root "$SPOOL" --blender "$BLENDER" run "$JOB_ID"
+python3 "$WORKER" --root "$SPOOL" run "$JOB_ID"
 python3 "$WORKER" --root "$SPOOL" status "$JOB_ID"
 python3 "$WORKER" --root "$SPOOL" fetch "$JOB_ID" > result.zip
 ```
+
+   The worker resolves stable releases only at `run`, never on submission, status or cleanup.
+   For restricted networks use `--offline` before `run`; for an explicit stable executable
+   use `--blender "$BLENDER"`. Existing projects transmit only the release number, not the
+   executable path. An interrupted job keeps its selected version and refuses a silent switch.
 
 3. Return the binary archive unchanged. Do not open, execute or unzip a returned scene.
    `import` accepts only the matching pending order, exact member set, hashes, framing

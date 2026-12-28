@@ -6,11 +6,13 @@ import shutil
 import tempfile
 import time
 import zipfile
+
+from . import releases
 from pathlib import Path
 
 from .contract import (builder, checksum, directory, identity, locked, own, read, require,
                        validate_spec, write)
-from .local import begin, check_attempt, execute, png, publish, validate_audit
+from .local import begin, check_attempt, execute, png, probe, publish, validate_audit
 
 
 def job_id(value):
@@ -19,8 +21,11 @@ def job_id(value):
 
 
 def order(task):
-    return {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
+    data = {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
             "seconds": task["seconds"]}
+    if "release" in task:
+        data["release"] = task["release"]
+    return data
 
 
 def export(project, sid, stage, *, retry=False):
@@ -35,8 +40,10 @@ def export(project, sid, stage, *, retry=False):
 
 
 def validate_order(data, limit):
-    require(isinstance(data, dict) and data.keys() == {"version", "id", "builder", "spec", "seconds"},
+    require(isinstance(data, dict) and data.keys() - {"release"} == {"version", "id", "builder", "spec", "seconds"},
             "expected one procedural order without external assets")
+    if "release" in data:
+        releases.version(data["release"])
     job_id(data["id"])
     require(data["version"] == 1 and data["builder"] == builder(), "incompatible worker package")
     require(type(data["seconds"]) is int and 1 <= data["seconds"] <= limit, "outside worker time budget")
@@ -75,7 +82,7 @@ def cancel(root, identifier):
     return status(root, identifier)
 
 
-def work(root, identifier, executable, limit, *, resume=False):
+def work(root, identifier, executable, limit, *, resume=False, offline=False):
     folder = own(root, job_id(identifier))
     with locked(folder / "execution"):
         with locked(folder):
@@ -90,12 +97,19 @@ def work(root, identifier, executable, limit, *, resume=False):
             if state["state"] == "running":
                 state["remaining"] -= max(0, time.time() - state["started"])
             require(0 < state["remaining"] <= data["seconds"], "operation runtime exhausted")
-            state.update(state="running", started=time.time())
+            pin = state.get("version") or data.get("release")
+            selection = probe(executable, pin=pin, offline=offline)
+            chosen = selection["selected"]
+            require(chosen, selection["reason"])
+            executable = Path(chosen["path"])
+            state.update(state="running", started=time.time(), version=chosen["version"],
+                         selection=selection["reason"])
             write(folder / "state.json", state)
         started = time.monotonic()
         try:
             report = execute(executable, folder, data["spec"], state["remaining"])
             require(report["reopened"], "scene not reopened")
+            require(report["version"] == state["version"], "Blender changed during execution")
             state.update(state="done", version=report["version"])
         except BaseException:
             state.update(state="failed")
@@ -167,6 +181,9 @@ def verify_bundle(data, archive, folder):
             actual = png(path, spec) if name.endswith(".png") else checksum(path)
             require(actual == receipt["files"][name], "returned bytes disagree with receipt")
     report = read(folder / "response.json")
+    version = releases.version(report["version"])
+    if "release" in data:
+        require(version == releases.version(data["release"]), "worker returned the wrong Blender release")
     validate_audit(report, spec)
     with (folder / "shot.blend").open("rb") as stream:
         require(stream.read(7) == b"BLENDER", "not a portable scene")

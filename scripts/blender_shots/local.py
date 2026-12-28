@@ -14,6 +14,7 @@ from pathlib import Path
 from capture_screen import validate_clip_contract
 from stitch_clip import sequence_command
 from validate_brief import current_status, parse_brief, parse_storyboard, read_storyboard
+from . import releases
 from .contract import (PACKAGE, bindings, builder, checksum, decision, directory, identity,
                        job, locked, media, own, read, require, validate_spec, write)
 
@@ -21,7 +22,13 @@ from .contract import (PACKAGE, bindings, builder, checksum, decision, directory
 def candidates(explicit=None):
     if explicit:
         return [Path(explicit).resolve(strict=True)]
-    paths = [Path(p) for p in [shutil.which("blender")] if p]
+    # A PATH shim or an older version may precede the preferred release.
+    paths = []
+    for entry in os.get_exec_path():
+        if Path(entry).is_absolute():
+            binary = shutil.which("blender", path=entry)
+            if binary and Path(binary).is_absolute():
+                paths.append(Path(binary))
     if platform.system() == "Darwin":
         for parent in (Path("/Applications"), Path.home() / "Applications"):
             paths.extend(parent.glob("Blender*.app/Contents/MacOS/Blender"))
@@ -29,7 +36,10 @@ def candidates(explicit=None):
         paths.extend(Path("C:/Program Files/Blender Foundation").glob("Blender */blender.exe"))
     else:
         paths.extend([Path("/usr/bin/blender"), Path("/snap/bin/blender")])
-    return list(dict.fromkeys(p.absolute() for p in paths if p.is_file()))
+        paths.extend(Path("/opt").glob("blender-*/blender"))
+    # A macOS launcher symlink outside Blender.app cannot locate its bundled Python.
+    return list(dict.fromkeys(p.resolve() if platform.system() == "Darwin" else p.absolute()
+                              for p in paths if p.is_file()))
 
 
 def invoke(executable, folder, request, timeout):
@@ -73,8 +83,14 @@ def invoke(executable, folder, request, timeout):
     return read(response)
 
 
-def probe(explicit=None):
+def probe(explicit=None, *, pin=None, offline=False):
     reports = []
+    official = None
+    if not (offline or explicit or pin):
+        try:
+            official = releases.latest()
+        except (OSError, ValueError):
+            pass
     for executable in candidates(explicit):
         with tempfile.TemporaryDirectory() as tmp:
             try:
@@ -83,7 +99,9 @@ def probe(explicit=None):
                 reports.append(dict(data, path=str(executable)))
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 reports.append({"path": str(executable), "activity": "unavailable"})
+    selected, reason = releases.choose(reports, pin=pin, official=official, explicit=bool(explicit))
     return {"system": platform.system(), "machine": platform.machine(),
+            "latest_stable": official, "selected": selected, "reason": reason,
             "wsl": "microsoft" in platform.release().lower(), "targets": reports}
 
 
@@ -106,6 +124,9 @@ def current_job(project, sid, stage):
 def begin(project, sid, stage):
     with locked(project):
         task = current_job(project, sid, stage)
+        release = releases.pinned(project)
+        if release:
+            task["release"] = release
         task["attempt"] = uuid.uuid4().hex
         write(directory(project, sid, stage) / "pending.json", task)
         return task
@@ -188,24 +209,33 @@ def publish(project, sid, stage, task, folder, report):
                 "version": report["version"], "backend": spec["backend"], "frames": task["count"]}
         with locked(project):
             check_attempt(project, sid, stage, task)
+            releases.remember(project, report["version"])
             os.replace(candidate, dest)
             write(state / "accepted.json", seal)
             (state / "pending.json").unlink()
     return seal
 
 
-def render(project, sid, stage, executable, sample):
-    task = current_job(project, sid, stage) if sample else begin(project, sid, stage)
+def render(project, sid, stage, explicit, sample, *, offline=False):
+    task = current_job(project, sid, stage)
+    selection = probe(explicit, pin=releases.pinned(project), offline=offline)
+    info = selection["selected"]
+    require(info, selection["reason"])
+    executable = Path(info["path"])
+    if not sample:
+        task = begin(project, sid, stage)
     folder = directory(project, sid, stage)
-    with tempfile.TemporaryDirectory() as tmp:
-        info = invoke(executable, Path(tmp), {"action": "probe"}, min(task["seconds"], 30))
     cache = own(folder, identity([task["key"], info, str(executable), sample]))
     cache.mkdir(parents=True, exist_ok=True)
     with locked(cache):
         start = time.monotonic()
         report = execute(executable, cache, task["spec"], task["seconds"], sample=sample)
+        require(report["version"] == info["version"], "Blender changed after discovery")
         if sample:
-            return {"sample_seconds": report["frame_seconds"][0], "elapsed": time.monotonic()-start,
+            with locked(project):
+                require(current_job(project, sid, stage)["key"] == task["key"], "shot changed during sample")
+                releases.remember(project, report["version"])
+            return {"selection": selection["reason"], "sample_seconds": report["frame_seconds"][0], "elapsed": time.monotonic()-start,
                     "configured": report["configured"], "active": report["active"], "version": report["version"]}
         seal = publish(project, sid, stage, task, cache, report)
-        return dict(seal, blend=str(cache / "shot.blend"), elapsed=time.monotonic()-start)
+        return dict(seal, selection=selection["reason"], blend=str(cache / "shot.blend"), elapsed=time.monotonic()-start)

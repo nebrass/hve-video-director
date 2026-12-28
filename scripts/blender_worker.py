@@ -15,6 +15,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--root", type=Path, required=True)
     cli.add_argument("--blender", type=Path)
+    cli.add_argument("--offline", action="store_true", help="use installed stable releases without network lookup")
     cli.add_argument("--max-seconds", type=int, default=600)
     action = cli.add_subparsers(dest="action", required=True)
     action.add_parser("submit")
@@ -32,8 +33,7 @@ def main():
         return jobs.receive(root, json.loads(request), args.max_seconds)
     identifier = jobs.job_id(args.identifier)
     if args.action == "run":
-        require(args.blender is not None, "configure the worker's own Blender path")
-        return jobs.work(root, identifier, args.blender.resolve(strict=True), args.max_seconds, resume=args.resume)
+        return jobs.work(root, identifier, args.blender, args.max_seconds, resume=args.resume, offline=args.offline)
     if args.action == "fetch":
         jobs.collect(root, identifier, sys.stdout.buffer)
         return None

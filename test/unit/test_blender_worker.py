@@ -18,6 +18,10 @@ from test_blender_shots import ROOT, ShotCase, c
 from blender_shots import jobs
 
 
+def synthetic_probe(executable, *, pin=None, offline=False):
+    return {"selected": {"path": "unused", "version": pin or "5.2.0"}, "reason": "synthetic"}
+
+
 def synthetic_execute(executable, folder, spec, seconds):
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
@@ -31,7 +35,7 @@ def synthetic_execute(executable, folder, spec, seconds):
         p.write_bytes(image)
         hashes[str(i)] = c.checksum(p)
         samples.append(dict(frame=i, bounds=[.2, .2, .8, .8], camera=[0, i, 0], lens=40+i))
-    report = dict(version="simulation", passed=True, reopened=True, failures=[], samples=samples,
+    report = dict(version="5.2.0", passed=True, reopened=True, failures=[], samples=samples,
                   backend=spec["backend"])
     c.write(folder / "response.json", report)
     c.write(folder / "frames.json", hashes)
@@ -72,7 +76,7 @@ class WorkerTests(ShotCase):
 
     def test_bundle_rejects_incomplete_foreign_and_damaged_output(self):
         jobs.receive(self.root, self.data, 60)
-        with patch.object(jobs, "execute", synthetic_execute):
+        with patch.object(jobs, "probe", synthetic_probe), patch.object(jobs, "execute", synthetic_execute):
             jobs.work(self.root, self.identifier, "unused", 60)
         bundle = io.BytesIO()
         jobs.collect(self.root, self.identifier, bundle)
@@ -101,7 +105,7 @@ class WorkerTests(ShotCase):
         cmd = [sys.executable, "-B", "scripts/blender_worker.py", "--root", "spool"]
         submitted = subprocess.check_output(cmd + ["submit"], input=c.canonical(self.data), cwd=self.root)
         self.assertEqual(json.loads(submitted)["state"], "ready")
-        with patch.object(jobs, "execute", synthetic_execute):
+        with patch.object(jobs, "probe", synthetic_probe), patch.object(jobs, "execute", synthetic_execute):
             jobs.work(self.root / "spool", self.identifier, "unused", 60)
         output = subprocess.check_output(cmd + ["fetch", self.identifier], cwd=self.root)
         seal = jobs.accept(self.project, "layers", "draft", io.BytesIO(output))
@@ -110,6 +114,25 @@ class WorkerTests(ShotCase):
         with self.assertRaises(FileNotFoundError):
             jobs.accept(self.project, "layers", "draft", io.BytesIO(output))
 
+    def test_interrupted_work_requires_the_same_release(self):
+        jobs.receive(self.root, self.data, 60)
+        with patch.object(jobs, "probe", synthetic_probe), patch.object(jobs, "execute", side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                jobs.work(self.root, self.identifier, None, 60)
+        with patch.object(jobs, "probe", return_value={"selected": None, "reason": "missing pin"}) as probe:
+            with self.assertRaisesRegex(ValueError, "missing pin"):
+                jobs.work(self.root, self.identifier, None, 60, resume=True)
+            probe.assert_called_once_with(None, pin="5.2.0", offline=False)
+
+    def test_order_and_return_must_match_the_pinned_version(self):
+        data = dict(self.data, release="5.3.1")
+        with self.assertRaises(ValueError):
+            jobs.validate_order(dict(data, release="5.3.1 Beta"), 60)
+        jobs.receive(self.root, data, 60)
+        with patch.object(jobs, "probe", synthetic_probe), patch.object(jobs, "execute", synthetic_execute):
+            with self.assertRaisesRegex(ValueError, "changed during execution"):
+                jobs.work(self.root, self.identifier, None, 60)
+
 
 def live_roundtrip(binary):
     case = WorkerTests("test_separate_worker_roundtrip")
@@ -117,8 +140,9 @@ def live_roundtrip(binary):
     try:
         for folder in ("scripts", "compat/blender"):
             shutil.copytree(ROOT / folder, case.root / folder, ignore=shutil.ignore_patterns("__pycache__"))
-        cmd = [sys.executable, "-B", "scripts/blender_worker.py", "--root", "spool",
-               "--blender", str(binary.resolve(strict=True))]
+        cmd = [sys.executable, "-B", "scripts/blender_worker.py", "--root", "spool"]
+        if binary is not None:
+            cmd += ["--blender", str(binary.resolve(strict=True))]
         started = time.monotonic()
         for _ in range(2):
             subprocess.run(cmd + ["submit"], input=c.canonical(case.data), cwd=case.root, check=True)
@@ -139,7 +163,7 @@ def live_roundtrip(binary):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--live":
-        live_roundtrip(Path(sys.argv[2]))
+    if len(sys.argv) in (2, 3) and sys.argv[1] == "--live":
+        live_roundtrip(Path(sys.argv[2]) if len(sys.argv) == 3 else None)
     else:
         unittest.main()
