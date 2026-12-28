@@ -46,6 +46,20 @@ confirmed and unstale.
 
 ### Watch it work
 
+▶ **[Download the 90-second v0.5.0 changelog film](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.mp4)**
+(1920×1080, H.264 + AAC, 27.3 MB; captions as [SRT](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.srt) or
+[WebVTT](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.vtt)) from the
+[v0.5.0 release](https://github.com/nebrass/hve-video-director/releases/tag/v0.5.0).
+
+Produced by the version it announces, with a human granting all six phase approvals: 10 scenes on
+the curated **GitHub** design system in dark theme, ElevenLabs narration, and reviewed captions
+bound to the final mix. It opens and closes on Blender footage rendered by the 0.5.0 worker in a
+Colab notebook, and shows the real motion draft beside the real final. Also a **separate project
+from `example/`**. Music:
+["Calm Electronic Vibes"](https://freesound.org/people/Matio888/sounds/789279/) by Matio888,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), shortened, equalized and mixed under
+the narration.
+
 [![hve-video-director — this promo was made by the tool it describes](https://img.youtube.com/vi/KhV-peeXqsE/maxresdefault.jpg)](https://www.youtube.com/watch?v=KhV-peeXqsE)
 
 ▶ **[Watch the 90-second v0.2.0 promo](https://www.youtube.com/watch?v=KhV-peeXqsE)** — or

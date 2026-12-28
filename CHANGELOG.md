@@ -7,84 +7,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Upstream HyperFrames retired twelve of the twenty-five skills `skills-lock.json` names on
-2026-10-21 (heygen-com/hyperframes#5651). Nothing in this repo runs unless someone pushes, so the
-first signal was a broken install weeks later. This entry does not migrate the registry; it makes a
-working ecosystem installable again and makes the next upstream move visible within a day.
+## [0.5.0] - 2026-12-28
+
+> **On first run, accept "Restore pinned companions" when setup offers it.** This skill builds scenes
+> with HyperFrames companion skills that upstream has since retired. The repair downloads the last
+> working set into the current project, changes nothing globally, and is needed once per project.
+> Without it, setup stops if no companions are installed, and scene building can stop at the first
+> missing file if only the current upstream set is.
+
+Blender joins the pipeline as an optional footage producer. When a shot needs real depth, the
+director can propose one, and once you approve that exact shot Blender renders a silent 3D clip
+that HyperFrames composes like any other. Most films need none: nothing looks for Blender until a
+shot has been offered and accepted, and a film without one gains no new prerequisite.
+
+A film can also start from evidence instead of a feature tour. And a working HyperFrames ecosystem
+is installable again: on 2026-10-21 upstream retired twelve of the twenty-five skills
+`skills-lock.json` names (heygen-com/hyperframes#5651), and since nothing in this repo ran unless
+someone pushed, the first signal was a broken install weeks later. This release does not migrate the
+registry. It pins the last commit that works and makes the next upstream move visible within a day.
+
+**Watch it:** the [90-second changelog film](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.mp4) was produced with this
+version, and its 3D shot is the Blender feature at work. Music:
+["Calm Electronic Vibes"](https://freesound.org/people/Matio888/sounds/789279/) by Matio888,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), shortened, equalized and mixed under
+narration.
 
 ### Added
 
-- Per-shot target grants with measured local, separate-process and configured SSH worker
-  selection, bounded free probes and fixed-price limits, unknown-submission reconciliation
-  and an explicit host-mediated procedure for suitable connected tools.
-
-- Portable illustration worker: idempotent job intake, bounded execution, status,
-  cancellation, verified result import and job-owned cleanup without shared paths.
-- Worker device listing and one-frame samples, owner-only job folders, build-locked resumes,
-  confirmed recovery of dead workers and retirement of transferred attempts.
-- Target grants stop samples and orphaned renders on revocation, bound returned bytes and
-  resume after an interruption at any step without a second submission.
-
-- Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
-  per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.
-- Default to the latest stable Blender release, with numeric discovery, explicit offline
-  handling, installed LTS fallback and a project version lock after successful use.
-- Blender retakes discard CPU-fallback frames, restore the accepted movie if publication fails,
-  and share one time limit. Portals follow the camera path and motion continues through the seam.
-
-- Optional mixed-source engineering and executive research, scoped offline export readers,
-  private claim-to-frame traceability and targeted evidence review on resume. No new Creative
-  Brief fields, modes or storyboard keys.
-- Local Git blob/diff reads, cached slide chart data, source-row checks for CSV comparisons
-  and private narration/caption review. The key audit recognizes explicit no-capture choices.
-- Narrative guidance, four runnable HyperFrames treatments and three synthetic test scenarios.
-- Separate CLI, skill and registry diagnostics with shadow detection. The consented
-  `hyperframes-skill` fix now restores a fresh project-only pinned set instead of updating
-  global skills from the upstream tip.
-
-- `compat/ecosystem-pin.json` records the last upstream commit the registry was verified against
-  (`207c8a4`, the commit immediately before the retirement).
-- `test/install_ecosystem.py --pinned` installs that commit, and `--ref <commit|tag|branch>`
+- **Blender illustration clips** (#57) — five procedural presets (`architecture`, `fly-through`,
+  `request-hit`, `request-miss`, `dashboard`) and five camera moves. Each shot is approved by name
+  with its quality, timing and time limit, reviewed as a motion draft in Phase 2 and rendered as a
+  final in Phase 3. Every frame's subject is measured against the shot's safe area, then measured
+  again after the saved scene is reopened. A clip is an illustration and never counts as real
+  product capture. ADR-012 records the decision. NVIDIA shots also denoise on the GPU (#61), which
+  cut a full-HD frame from 9.05 to 2.80 seconds on an L4.
+- **Latest stable Blender by default** (#57) — numeric release discovery, explicit offline handling,
+  an installed LTS fallback and a project version lock after the first successful use. The skill
+  never installs or upgrades Blender.
+- **Recoverable retakes** (#57) — a retake discards CPU-fallback frames, restores the accepted movie
+  if publication fails, and runs within one time limit.
+- **Portable illustration worker** (#58) — renders an approved shot on another machine without shared
+  paths: idempotent job intake, bounded execution, status, cancellation, verified result import and
+  job-owned cleanup. It accepts a bounded procedural job, never a script or a `.blend` file. Device
+  listing, one-frame samples, owner-only job folders and build-locked resumes come with it.
+- **Measured render targets** (#59) — per-shot grants that compare authorized local, separate-process
+  and configured SSH workers using bounded free samples and fixed-price limits. Revoking a grant
+  stops samples and orphaned renders, and an interrupted dispatch resumes without a second
+  submission. A host-mediated procedure covers suitable connected tools.
+- **Evidence-backed engineering videos and executive briefings** (#56) — optional mixed-source
+  research with scoped offline export readers, private claim-to-frame traceability and targeted
+  evidence review on resume. Local Git blob and diff reads, cached slide chart data, source-row
+  checks for CSV comparisons, and private narration and caption review. Narrative guidance, four
+  runnable HyperFrames treatments and three synthetic test scenarios. No new Creative Brief fields,
+  modes or storyboard keys.
+- **Project-only companion recovery** (#56) — separate CLI, skill and registry diagnostics with
+  shadow detection. The consented `hyperframes-skill` fix restores a fresh pinned set for one
+  project instead of updating global skills from the upstream tip.
+- **`compat/ecosystem-pin.json`** (#53) — records the last upstream commit the registry was verified
+  against (`207c8a4`, the commit immediately before the retirement).
+  `test/install_ecosystem.py --pinned` installs that commit, and `--ref <commit|tag|branch>`
   installs any named one. Both refuse before fetching: a pin that is not a full commit id, a pin for
   an unlisted source, a ref git could read as an option, and either flag combined with
   `--source-dir`.
-- A nightly `ecosystem-drift` CI job installs upstream's default branch and runs the suite with the
-  ecosystem required. It also runs on manual dispatch.
-
-- `compat/ecosystem-pin.json` gains `known_drift`, and `test/install_ecosystem.py` gains
-  `--accept-known-drift`: it installs upstream's default branch and takes only the recorded
-  retired skills and removed files from the pinned commit. The nightly `ecosystem-drift` job uses
-  it, so the job fails on drift nobody has recorded yet and not on the 2026-10-21 retirement every
-  night.
+- **Nightly upstream drift job** (#53, #54) — `ecosystem-drift` installs upstream's default branch and
+  runs the suite with the ecosystem required, nightly or on manual dispatch. `known_drift` and
+  `--accept-known-drift` take only the recorded retired skills and removed files from the pinned
+  commit, so the job fails on drift nobody has recorded yet and not on the 2026-10-21 retirement
+  every night.
 
 ### Changed
 
-- Cycles shots on NVIDIA GPUs denoise on the GPU instead of the CPU, which had taken most of each frame's
-  time. Other backends are unchanged.
-- The `ecosystem-tests` CI job now installs the pinned commit instead of upstream's default branch,
-  so an upstream change cannot turn an unrelated pull request red. Tracking the default branch moved
-  to the nightly job above.
+- The `ecosystem-tests` CI job installs the pinned commit instead of upstream's default branch, so an
+  upstream change cannot turn an unrelated pull request red. Tracking the default branch moved to
+  the nightly job above.
 - `compat/ecosystem.md` § Pin and update policy documents the commit pin, the registry's current
   status against upstream, and that the pin advances only together with the registry edits that
   make the suite green.
+- The storyboard key audit recognizes explicit no-capture choices (#56).
 
-### Known limitation
+### Known limitations
 
-The registry still targets the pre-retirement layout. At upstream's default branch on 2026-11-17,
-27 of 76 registry rows resolve and 49 do not, and none of the 70 rule and blueprint files present at
-the pinned commit is mentioned by name in the published skills. `npx skills add heygen-com/hyperframes`
-and `npx hyperframes skills update` therefore install a set this skill cannot resolve; the runtime
-resolvers probe global skill homes first, so a pinned copy in a project home does not take
-precedence over a newer global one.
+- The registry still targets the pre-retirement layout. At upstream's default branch on 2026-11-17,
+  27 of 76 registry rows resolve and 49 do not, and none of the 70 rule and blueprint files present
+  at the pinned commit is mentioned by name in the published skills.
+  `npx skills add heygen-com/hyperframes` and `npx hyperframes skills update` therefore install a set
+  this skill cannot resolve. A set restored by the `hyperframes-skill` fix takes precedence for its
+  project; a pinned copy placed by hand in a project skill home does not, because the runtime
+  resolvers probe global skill homes first.
+- Blender rendering has been exercised on Apple Silicon and, by hand in a Google Colab notebook, on
+  NVIDIA T4 and L4 GPUs. The SSH route is covered by protocol simulation. No other hosted provider
+  and no AMD or Intel GPU has been tested, and there is no automatic cloud route.
 
 ### Verification scope
 
-With the pinned commit installed, `HVE_REQUIRE_ECOSYSTEM=1 bash test/run.sh` ran without failures
-on macOS. `--pinned` and the default install were each run once against GitHub: the pinned install
-copied 25 of 25 skills, the default install copied 13 and named the 12 missing. The nightly
-`ecosystem-drift` job runs only on a schedule or a manual dispatch, so it had not run on GitHub
-Actions when this entry was written. No video was produced, and `example/` was not regenerated or
-edited.
+With the pinned commit installed, the full suite ran 613 tests on macOS without failures or skips. CI
+passed on Linux, native macOS and Windows on the #61 merge commit. Blender 5.3.1 was run for real on
+Apple Silicon: release discovery and a sample, a 111-frame draft through a separate worker process,
+and a draft and final through a measured process target. In a Colab notebook the portable worker
+rendered a 210-frame draft and a full-HD final on an L4, both imported and verified on the director.
+The final took 10 minutes. That runtime used paid compute units, by explicit exception: the worker
+guide keeps this route to machines that cost nothing. `example/` was not regenerated or edited.
 
 ## [0.4.2] - 2026-09-25
 
@@ -821,7 +843,8 @@ Initial release of the hve-video-director skill.
   earlier Pixabay integration.
 - README with install instructions and an MIT license.
 
-[Unreleased]: https://github.com/nebrass/hve-video-director/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/nebrass/hve-video-director/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nebrass/hve-video-director/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/nebrass/hve-video-director/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/nebrass/hve-video-director/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/nebrass/hve-video-director/compare/v0.3.0...v0.4.0
