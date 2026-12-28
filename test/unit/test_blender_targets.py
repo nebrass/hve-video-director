@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_blender_shots import OPTIONS, ShotCase, c
-from test_blender_worker import synthetic_execute
+from test_blender_worker import synthetic_execute, synthetic_probe
 from blender_shots import jobs, targets
 from blender_shots.local import begin
 
@@ -23,7 +23,8 @@ def policy(*routes, **overrides):
 class SimulatedTarget:
     def __init__(self, folder, seconds=.05, lose_ack=False):
         self.root = folder
-        self.info = dict(protocol=1, version="simulation", operations=list(targets.OPERATIONS), builder=c.builder(),
+        self.info = dict(protocol=1, version="5.2.0", cycle="release",
+                         operations=list(targets.OPERATIONS), builder=c.builder(),
                          cycles={"METAL": ["GPU 0", "GPU 1"]}, environment="a"*64, limit=600, cents=0)
         self.seconds = seconds
         self.calls = []
@@ -35,8 +36,10 @@ class SimulatedTarget:
             return self.info
         if action == "measure":
             jobs.validate_order(data, 600)
+            if data["release"] != self.info["version"]:
+                raise ValueError("measurement changed versions")
             return dict(activity="render-tested", spec=c.identity(data["spec"]), seconds=self.seconds,
-                        bytes_per_frame=20000, startup=1, version="simulation")
+                        bytes_per_frame=20000, startup=1, version=self.info["version"])
         if action == "submit":
             result = jobs.receive(self.root, data, 600)
             if self.lose_ack:
@@ -44,6 +47,7 @@ class SimulatedTarget:
             return result
         if action == "run":
             with patch.object(targets, "environment", return_value=self.info), \
+                    patch.object(jobs, "probe", synthetic_probe), \
                     patch.object(jobs, "execute", synthetic_execute):
                 return jobs.work(self.root, identifier, "unused", 600, cents=self.info["cents"])
         if action == "fetch":
@@ -93,6 +97,24 @@ class SelectionTests(unittest.TestCase):
             self.assertIn([0, 1, -1], sets)
         self.assertEqual(list(targets.variants(self.spec, {"cycles": {}},
                                               policy("local", backends=["EEVEE", "CUDA"]))), [])
+
+    def test_newest_eligible_release_precedes_speed_and_respects_resume(self):
+        hosts = {"local": SimulatedTarget(None, .01), "ssh": SimulatedTarget(None, .1)}
+        hosts["ssh"].info["version"] = "5.10.1"
+        hosts["local"].info["version"] = "5.9.4 LTS"
+        grant = policy("local", "ssh")
+        def connect(target):
+            return hosts[target["name"]]
+        fresh = targets.plan(self.task, grant, connect)
+        self.assertEqual(fresh["selected"]["target"]["name"], "ssh")
+        hosts["ssh"].calls.clear()
+        resumed = targets.plan(dict(self.task, release="5.9.4 LTS"), grant, connect)
+        self.assertEqual(resumed["selected"]["target"]["name"], "local")
+        self.assertEqual(hosts["ssh"].calls, ["capabilities"])
+        hosts["ssh"].info["cycle"] = "beta"
+        self.assertEqual(targets.plan(self.task, grant, connect)["selected"]["target"]["name"], "local")
+        hosts["ssh"].info.update(cycle="release", version="5.10.2 RC")
+        self.assertEqual(targets.plan(self.task, grant, connect)["selected"]["target"]["name"], "local")
 
     def test_ssh_has_fixed_entry_point_and_no_remote_paths(self):
         target = policy("ssh")["targets"][0]
@@ -152,6 +174,14 @@ class DispatchTests(ShotCase):
         with self.assertRaises(ValueError):
             targets.authorize(*self.where, policy("ssh"))
         self.assertFalse(self.remote.calls)
+
+    def test_changed_project_lock_stops_dispatch_after_a_plan(self):
+        targets.authorize(*self.where, policy("ssh"))
+        self.control("plan")
+        targets.releases.remember(self.project, "5.3.1")
+        with self.assertRaisesRegex(ValueError, "release changed"):
+            self.control("dispatch")
+        self.assertNotIn("submit", self.remote.calls)
 
     def test_worker_change_blocks_run_after_measurement(self):
         targets.authorize(*self.where, policy("ssh"))

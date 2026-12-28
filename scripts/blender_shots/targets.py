@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import jobs
+from . import jobs, releases
 from .contract import (BACKENDS, PACKAGE, builder, canonical, directory, identity, locked,
                        own, read, require, validate_spec, write)
 from .local import check_attempt, current_job, invoke, validate_audit
@@ -20,11 +20,10 @@ from .local import check_attempt, current_job, invoke, validate_audit
 OPERATIONS = ("capabilities", "measure", "submit", "run", "fetch", "status", "cancel", "cleanup")
 
 
-def environment(executable, timeout):
-    with tempfile.TemporaryDirectory() as tmp:
-        info = invoke(executable, Path(tmp), {"action": "probe"}, min(30, timeout))
+def environment(info):
     details = dict(os=platform.system(), arch=platform.machine().lower(), cores=os.cpu_count(),
-                   builder=builder(), version=info["version"], build=info["build"], cycles=info["cycles"])
+                   builder=builder(), version=info["version"], cycle=info["cycle"],
+                   build=info["build"], cycles=info["cycles"])
     return dict(details, environment=identity(details), operations=list(OPERATIONS), protocol=1)
 
 
@@ -114,6 +113,8 @@ def score(target, spec, info, sample, policy, seconds):
 
 def select(rows):
     require(rows, "no eligible measured target; use the approved alternative or review limits")
+    newest = max(releases.version(row["info"]["version"]) for row in rows)
+    rows = [row for row in rows if releases.version(row["info"]["version"]) == newest]
     fastest = min(row["total"] for row in rows)
     comparable = [row for row in rows if row["total"] <= fastest * 1.05]
     return min(comparable, key=lambda row: (row["target"]["transport"] != "local",
@@ -175,16 +176,22 @@ def plan(task, policy, connect, still_allowed=lambda: True):
         require(still_allowed(), "grant changed during discovery")
         try:
             transport = connect(target)
-            info = transport.call("capabilities", timeout=min(30, deadline-time.time()))
+            info = transport.call("capabilities", data={"release": task.get("release"), "offline": policy["local_only"]},
+                                  timeout=min(30, deadline-time.time()))
             require(eligible(info, policy), "ineligible target")
+            require(info.get("cycle") == "release", "not a stable build")
+            number = releases.version(info["version"])
+            require(not task.get("release") or number == releases.version(task["release"]), "project version mismatch")
             info = {k: info[k] for k in ("protocol", "version", "operations", "builder", "cycles",
-                                         "environment", "limit", "cents", "os", "arch", "cores", "build") if k in info}
+                                         "environment", "limit", "cents", "os", "arch", "cores", "build",
+                                         "selection", "cycle") if k in info}
             for spec in variants(task["spec"], info, policy):
                 require(still_allowed(), "grant changed during measurement")
                 try:
                     budget = min(int(deadline-time.time()), info["limit"])
                     require(budget > 0, "probe allowance exhausted")
-                    data = jobs.order(dict(task, spec=validate_spec(spec), seconds=budget, attempt=os.urandom(16).hex()))
+                    data = jobs.order(dict(task, release=info["version"], spec=validate_spec(spec),
+                                           seconds=budget, attempt=os.urandom(16).hex()))
                     sample = transport.call("measure", data=data, timeout=budget)
                     sample = {k: sample[k] for k in ("activity", "active", "spec", "configured", "seconds",
                                                       "startup", "cold", "bytes_per_frame", "version") if k in sample}
@@ -214,6 +221,9 @@ def checked(project, sid, stage, grant):
     require(grant["state"] not in ("revoked", "cleaned"), "authorization closed")
     validate_policy(grant["policy"])
     task = current_job(project, sid, stage)
+    pin = releases.pinned(project)
+    if pin:
+        task["release"] = pin
     require(grant["key"] == task["key"], "shot changed; re-authorize")
     return task
 
@@ -231,7 +241,10 @@ def reserve(project, sid, stage, grant):
         require(target in policy["targets"] and selected["spec"] in variants(task["spec"], selected["info"], policy),
                 "target outside authorized scope")
         row = score(target, selected["spec"], selected["info"], selected["sample"], policy, task["seconds"])
-        task.update(attempt=grant["id"], spec=row["spec"], seconds=min(task["seconds"], row["info"]["limit"]),
+        release = row["info"]["version"]
+        require("release" not in task or releases.version(task["release"]) == releases.version(release),
+                "project release changed after measurement")
+        task.update(attempt=grant["id"], release=release, spec=row["spec"], seconds=min(task["seconds"], row["info"]["limit"]),
                     quote=dict(environment=row["info"]["environment"], cents=row["cents"], expires=policy["expires"]))
         require(not (folder / "pending.json").exists(), "another attempt is pending")
         grant.update(state="unknown", target=target, receipt=identity(jobs.order(task)),

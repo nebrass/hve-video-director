@@ -15,6 +15,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-dir", type=Path, required=True)
     actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("release").add_argument("--platform", choices=(
+        "linux-x64.tar.xz", "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.zip", "windows-arm64.zip"))
     for name in ("enable", "decline", "approve"):
         actions.add_parser(name).add_argument("--confirmed", action="store_true", required=True)
     for name in ("probe", "render", "sample", "check", "export", "import", "retire"):
@@ -32,6 +34,7 @@ def main():
             cmd.add_argument("--confirmed-stopped", action="store_true", required=True)
         elif name != "check":
             cmd.add_argument("--blender")
+            cmd.add_argument("--offline", action="store_true", help="skip public release metadata")
     args = parser.parse_args()
     project = args.project_dir.resolve(strict=True)
     require(project.is_dir(), "expected a workspace")
@@ -43,12 +46,16 @@ def main():
         from blender_shots.jobs import retire
         return retire(project, args.shot, args.stage, args.identifier)
     require(decision(project)["choice"] in ("enabled", "approved"), "Blender not enabled")
-    from blender_shots.local import bound, candidates, current_job, probe, render
+    from blender_shots import releases
+    from blender_shots.local import bound, current_job, probe, render
+    if args.action == "release":
+        release = releases.pinned(project) or releases.latest()
+        return releases.archive(release.removesuffix(" LTS"), args.platform) if args.platform else {"version": release}
     if args.action == "approve":
         decide(project, "approved", json.load(sys.stdin), bound(project))
         return {"approved": sorted(decision(project)["shots"])}
     if args.action == "probe":
-        return probe(args.blender)
+        return probe(args.blender, pin=releases.pinned(project), offline=args.offline)
     if args.action in ("export", "import"):
         from blender_shots import jobs
         if args.action == "export":
@@ -57,9 +64,7 @@ def main():
     if args.action == "check":
         task = current_job(project, args.shot, args.stage)
         return {"verified": verified(project, args.shot, args.stage, task)}
-    paths = candidates(args.blender)
-    require(len(paths) == 1, "select one trusted --blender executable, or use the non-Blender treatment")
-    return render(project, args.shot, args.stage, paths[0], args.action == "sample")
+    return render(project, args.shot, args.stage, args.blender, args.action == "sample", offline=args.offline)
 
 
 if __name__ == "__main__":

@@ -7,14 +7,16 @@ from pathlib import Path
 import sys
 import subprocess
 
-from blender_shots import jobs
+from blender_shots import jobs, releases
 from blender_shots.contract import require
+from blender_shots.local import probe
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--root", type=Path, required=True)
     cli.add_argument("--blender", type=Path)
+    cli.add_argument("--offline", action="store_true", help="use installed stable releases without network lookup")
     cli.add_argument("--max-seconds", type=int, default=600)
     cli.add_argument("--fixed-cents", type=int, default=0, help="operator-guaranteed all-in ceiling per job")
     action = cli.add_subparsers(dest="action", required=True)
@@ -32,8 +34,13 @@ def main():
     require(args.fixed_cents >= 0, "invalid quote")
     if args.action == "capabilities":
         from blender_shots.targets import environment
-        require(args.blender is not None, "worker not configured")
-        return dict(environment(args.blender.resolve(strict=True), args.max_seconds),
+        request = json.loads(sys.stdin.buffer.read(1024) or b"{}")
+        pin = request.get("release")
+        if pin is not None:
+            releases.version(pin)
+        result = probe(args.blender, pin=pin, offline=args.offline or request.get("offline", False))
+        require(result["selected"], result["reason"])
+        return dict(environment(result["selected"]), selection=result["reason"],
                     limit=args.max_seconds, cents=args.fixed_cents)
     if args.action in ("submit", "measure"):
         request = sys.stdin.buffer.read(65537)
@@ -41,15 +48,17 @@ def main():
         data = json.loads(request)
         if args.action == "measure":
             from blender_shots.targets import measure
-            require(args.blender is not None, "worker not configured")
-            return measure(args.blender.resolve(strict=True), data, args.max_seconds)
+            jobs.validate_order(data, args.max_seconds)
+            require("release" in data, "missing release selection")
+            result = probe(args.blender, pin=data["release"], offline=True)
+            require(result["selected"], result["reason"])
+            return measure(Path(result["selected"]["path"]), data, args.max_seconds)
         require(data.get("quote", {}).get("cents", 0) == args.fixed_cents, "price mismatch")
         return jobs.receive(root, data, args.max_seconds)
     identifier = jobs.job_id(args.identifier)
     if args.action == "run":
-        require(args.blender is not None, "configure the worker's own Blender path")
-        return jobs.work(root, identifier, args.blender.resolve(strict=True), args.max_seconds,
-                         resume=args.resume, cents=args.fixed_cents)
+        return jobs.work(root, identifier, args.blender, args.max_seconds, resume=args.resume,
+                         offline=args.offline, cents=args.fixed_cents)
     if args.action == "fetch":
         jobs.collect(root, identifier, sys.stdout.buffer)
         return None

@@ -10,12 +10,19 @@ Restore absolute bindings each time. Use the existing six checkpoints.
 ```bash
 TOOL="$SKILL_DIR/scripts/render_blender.py"
 python3 "$TOOL" --project-dir "$PROJECT_DIR" enable --confirmed
-python3 "$TOOL" --project-dir "$PROJECT_DIR" probe --blender "$BLENDER"
+python3 "$TOOL" --project-dir "$PROJECT_DIR" probe
 ```
 
-`enable` is once per explicit opt-in, not a resume command. Omit `--blender` to consider
-trusted PATH and conventional installations. Name an absolute executable to restrict
-discovery to one. Never run a binary found in an untrusted source checkout. Inspect the
+`enable` is once per explicit opt-in, not a resume command. New projects default to **latest
+stable**, not a fixed example release. After opt-in, `probe`, `sample` and `render` consult
+the public Blender distribution index (metadata only, no project data) and probe trusted
+PATH and conventional installations. For local-only or offline work pass `--offline` on
+each command. When offline or lookup fails, select the newest installed stable numerically
+and report that the official latest is unverified. Never suggest an alpha, beta, RC or daily
+build. If the published stable is unavailable, disclose the newest detected LTS fallback
+before sampling. If neither is available, show the official installation option or an
+alternative. Only a user-selected trusted executable should set `--blender`; it overrides
+automatic selection, not a project lock. Never run a binary found in an untrusted checkout. Inspect the
 reported build; the executable must run the packaged entry point. Treat Intel Mac, ARM,
 containers, virtual machines and headless graphics as feature checks, not guarantees.
 WSL uses Linux binaries; a Windows machine is a separate target, never a drive-letter
@@ -72,8 +79,8 @@ sample on the target. Compare elapsed setup and measured frame cost against the 
 `seconds` limit before rendering. If it will not fit, offer a narrower scope.
 
 ```bash
-python3 "$TOOL" --project-dir "$PROJECT_DIR" sample layers --stage draft --blender "$BLENDER"
-python3 "$TOOL" --project-dir "$PROJECT_DIR" render layers --stage draft --blender "$BLENDER"
+python3 "$TOOL" --project-dir "$PROJECT_DIR" sample layers --stage draft
+python3 "$TOOL" --project-dir "$PROJECT_DIR" render layers --stage draft
 python3 "$TOOL" --project-dir "$PROJECT_DIR" check layers --stage draft
 ```
 
@@ -87,6 +94,13 @@ accepted final MP4 goes in `public/clips/`. Private caches contain editable `sho
 numbered images and `response.json`. Never execute a supplied or worker-returned blend.
 
 ## Resume and revocation
+
+The first successful sample or publication records the exact Blender release in private
+`.hve/blender/runtime.json`. Reuse it for the rest of the project. If unavailable, restore
+that version or start a new workspace for an upgrade. Never change a version mid-project.
+`release --platform linux-x64.tar.xz` returns the project release (otherwise current stable),
+the official URL and SHA-256 for an authorized blank Linux notebook. It does not download,
+install, transfer or launch anything. Respect local-only restrictions; omit this online query.
 
 Read `status --json` → `blender` and use normal `require` and `stamp`. A changed shot or
 missing decision reopens Phase 1, a pending/changed draft Phase 2, and a changed design or

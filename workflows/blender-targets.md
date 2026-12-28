@@ -31,8 +31,8 @@ controller. A connected machine runs the same pinned worker from a trusted insta
 
 | Transport | Setup | Evidence |
 |---|---|---|
-| `local` | Caller supplies the trusted absolute `--blender` path. Spool is private to the project. | Real local Blender and measured samples on Apple Silicon |
-| `process` | Separate local worker process; supply `--blender` and a dedicated `--spool` outside the project. | Real submit, monitor, fetch, decode, import and cleanup on one machine; not evidence of a cloud render |
+| `local` | Discover stable installations; `--blender` is an explicit override. Spool is private to the project. | Real local Blender and measured samples on Apple Silicon |
+| `process` | Separate local worker process; supply a dedicated `--spool` outside the project. The executable override is optional. | Real submit, monitor, fetch, decode, import and cleanup on one machine; not evidence of a cloud render |
 | `ssh` | User-configured SSH alias with non-interactive access, verified host key, and the worker command below. No `--blender` on the controller. | Protocol simulation; real provider access not assumed |
 | [Runpod](https://docs.runpod.io/pods/configuration/use-ssh) | Existing permitted Pod with full SSH, worker, durable storage and independently enforced cost cap: `ssh`. A serverless queue alone is not this worker. | No live account tested |
 | NVIDIA cloud or other farms | Same configured route on an eligible machine, or the host-mediated procedure below. Inference-only and billing-only tools are ineligible. | No dedicated vendor API or live account verified |
@@ -43,7 +43,7 @@ Example POSIX launcher **on the target**, with local absolute values supplied by
 
 ```sh
 #!/bin/sh
-exec python3 -B "$WORKER" --root "$SPOOL" --blender "$BLENDER" --max-seconds 600 "$@"
+exec python3 -B "$WORKER" --root "$SPOOL" --max-seconds 600 "$@"
 ```
 
 Use a private durable spool for that principal. No shared directories, forwarded agent,
@@ -79,13 +79,21 @@ only the local row, with a positive local transfer placeholder (no network trans
 ```bash
 TARGETS="$SKILL_DIR/scripts/blender_targets.py"
 python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft layers authorize --confirmed
-python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft --blender "$BLENDER" layers plan
-python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft --blender "$BLENDER" layers dispatch
+python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft layers plan
+python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft layers dispatch
 python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft layers status
 python3 "$TARGETS" --project-dir "$PROJECT_DIR" --stage draft layers cleanup
 ```
 
-Omit `--blender` for SSH-only use. Keep the same worker configuration across commands.
+Use a trusted `--blender` path only to restrict local discovery. SSH workers own their
+installations. Keep the same worker configuration across commands. New projects prefer the
+latest stable release. A local-only policy disables public metadata lookup; a restricted
+worker may also pass `--offline`. Report a detected LTS fallback or unverified latest status.
+Never mix releases within a resumed project. The project pin is checked before sampling,
+again before submission, and on the worker and returned archive. In an authorized interactive
+Colab notebook, resolve the Linux artifact via `render_blender.py --project-dir "$PROJECT_DIR"
+release --platform linux-x64.tar.xz` and verify its SHA-256 instead of copying a sample's
+fixed version. This lookup does not authorize a download, runtime, or transfer.
 Planning samples two adjacent frames of the exact preset and stage. Do not switch between
 Cycles and EEVEE on a timing win. Within Cycles compare only allowed devices and successful
 single, combined or hybrid samples (`-1` within a GPU group means include the CPU).
@@ -93,7 +101,8 @@ Never sum GPU memory. Exclude a device on memory or driver failure. Confirmed ac
 requires independent runtime evidence; the adapter conservatively reports unknown.
 Keep `hybrid` and `multi_gpu` off unless the user permits the additional resource use.
 
-`dispatch` plans if needed, then chooses the fastest eligible total including cold startup,
+`dispatch` plans if needed, then compares only the newest eligible measured stable release
+(the pinned release on resume). Within it choose the fastest eligible total including cold startup,
 queue, measured frame throughput and estimated transfer. Prefer local within 5%, then lower
 price. The selected target must recheck its runtime and device inventory before execution.
 Use a single contiguous range per shot; a mixed film may use different targets per shot,

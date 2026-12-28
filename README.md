@@ -552,7 +552,12 @@ Blender produces editable illustration footage, not authentic UI evidence. Hyper
 still renders the film. [Shot controls and recovery](workflows/blender.md) cover the private
 decision, motion drafts, approved time limits and final publication. The two small adapted
 helpers retain [pinned sources and MIT notices](compat/blender/); Blender itself is not bundled.
-The tested local build is Blender 5.0.1 on Apple Silicon. Device availability, including
+New Blender work defaults to the **latest stable release**, resolved from the
+[official index](https://download.blender.org/release/) after opt-in. HVE selects that
+installed release, or reports an installed LTS fallback. It never installs or upgrades Blender.
+`--offline` skips the lookup and uses the newest installed stable; `--blender` selects a
+specific stable executable. A project keeps its tested version across resume. Preview builds
+are excluded. Device availability, including
 headless EEVEE, is measured per target. A host without a working runtime can use the normal
 HyperFrames path without changing any other choice.
 
@@ -571,9 +576,10 @@ No approvals, production narration or cloud credentials are involved.
 **Different render machine:** follow the [portable worker protocol](workflows/blender-worker.md).
 For example: `/hve-video-director Explain the replica layout. Render the approved cutaway
 on my existing studio workstation, with no paid resources. Keep all labels and UI local.`
-Only the worker needs Blender. It accepts a bounded procedural job, never an uploaded
+Only the worker needs Blender. It resolves the latest stable version for new work and
+honors a pinned project or interrupted job on resume. It accepts a bounded procedural job, never an uploaded
 script or `.blend`. To reproduce a real separate-process test locally:
-`python3 -B test/unit/test_blender_worker.py --live "$BLENDER"`.
+`python3 -B test/unit/test_blender_worker.py --live` (append an executable path to override discovery).
 
 **Automatic target selection** is optional and separate from approving the shot. Use the
 [target guide](workflows/blender-targets.md) for policy JSON, worker setup, capability and
@@ -588,6 +594,10 @@ The controller supports a trusted local executable, an isolated process spool, o
 preconfigured SSH worker. No accounts, remote sessions or rented infrastructure are
 created. A connector name alone is never a rendering capability. Hosted providers
 were not live-tested. The host-mediated path needs a compatible, permitted connection.
+For new projects, version selection precedes speed ranking: compare costs and timings
+among eligible workers on the newest measured stable release. For an approved Linux
+notebook, `render_blender.py --project-dir "$PROJECT_DIR" release --platform linux-x64.tar.xz`
+prints the official package URL and checksum without downloading it.
 
 ## Languages
 
