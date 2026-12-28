@@ -7,7 +7,7 @@ on:
   # Upstream moves without anyone pushing here. On 2026-10-21 it retired twelve of
   # the skills skills-lock.json names, and nothing in this repo ran for weeks, so
   # the first signal was a user's broken install. The schedule runs only the
-  # ecosystem-drift job below.
+  # ecosystem-drift and film-checks jobs below.
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -229,3 +229,41 @@ jobs:
 
       - name: Run the suite with the ecosystem required
         run: HVE_REQUIRE_ECOSYSTEM=1 bash test/run.sh
+
+  # Runs the pinned companion scripts against a real HyperFrames CLI and a browser.
+  # The jobs above only read those scripts. In CLI 0.9.22 an upstream change made the
+  # pinned transition check fail correct films, and nothing here noticed.
+  # A push or pull request uses the version recorded in compat/ecosystem-pin.json, so a
+  # CLI release cannot turn an unrelated PR red. The schedule and a manual run use the
+  # newest release: that is the alarm. Same rules as above: no secrets, read-only token.
+  film-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      # Ubuntu blocks the browser's own sandbox unless user namespaces are allowed.
+      - name: Let the render browser use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Install the HyperFrames ecosystem at the pinned commit
+        run: python3 test/install_ecosystem.py --pinned --dest .agents/skills
+
+      - name: Run the companion scripts with the recorded CLI
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: python3 test/verify_film_checks.py
+
+      - name: Run the companion scripts with the newest CLI
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 test/verify_film_checks.py --cli latest

@@ -300,9 +300,9 @@ it in a fenced command today.
 ## CLI surface
 
 Package: [`hyperframes`](https://www.npmjs.com/package/hyperframes) — invoked as `npx hyperframes
-<command>`, no local install required. **Version tested against: `0.7.87`** (verify with
-`npx --no-install hyperframes --version`). Treat the version as a *record*, not a branch
-condition — see Behavior probes.
+<command>`, no local install required. **Version tested against:** `cli.version` in
+`compat/ecosystem-pin.json` (see yours with `npx --no-install hyperframes --version`). Treat the
+version as a *record*, not a branch condition — see Behavior probes.
 
 | Command | Purpose | Flags we rely on | Notes |
 |---|---|---|---|
@@ -819,9 +819,11 @@ automated.
   signature as every seam failing; beside clips only, it looks like a real defect.
 - **Probe — automated where the ecosystem is required.** The newer copy names the
   `x-hyperframes-studio-key` header. Phase 4 greps for it, and `test_ecosystem_required.py` holds the
-  installed copy to the same string. Measured 2026-12-28 on the 0.5.0 film: the older copy on 0.9.21
-  (pass), 0.9.22 and 0.10.58 (fail); the newer on 0.9.23 and 0.10.10 (stops), and
-  ten versions from 0.10.11 to 0.10.58 (pass). 0.10.59 and later were not run.
+  installed copy to the same string. `test/verify_film_checks.py` runs the installed copy on a film
+  with clips, which is what catches the next change of this kind. Measured 2026-12-28 on the 0.5.0
+  film: the older copy on 0.9.21 (pass), 0.9.22 and 0.10.58 (fail); the newer on 0.9.23 and 0.10.10
+  (stops), and ten versions from 0.10.11 to 0.10.58 (pass). On the test film, in CI: the newer copy
+  on 0.10.79 (pass). 0.10.59 to 0.10.78 were not run.
 
 ### `TRANSCRIBE_MODEL_DEFAULT` — English-only recognition is not translation
 
@@ -909,6 +911,14 @@ registered path of that skill still resolves at the later commit and the script 
 film; remove it once `ref` moves past it. The entries are part of the `.hve-pin` marker, so a set
 restored before one changed no longer matches and has to be restored again.
 
+**The CLI the companions run with.** Reading a companion script proves that it exists, not that it
+still works: `SEAM_GATE_CLI_SKEW` passed every test here for seven weeks. `cli.version` in the pin
+file records the CLI the pinned set was last run with on a real film, and
+`python3 test/verify_film_checks.py` runs the set against it: a small film with a clip beside each
+transition, through `SEAM_STAMP`, `SEAM_VERIFIER`, `CHECK_GATE` and `ANIMATION_MAP`. The
+`film-checks` job does that on every push, and nightly with the newest CLI. When the nightly run
+fails, find the release that caused it with `--cli <version>` before changing a pin.
+
 **Known drift.** The pin file's `known_drift` lists the upstream changes a person has already
 looked at and not yet migrated: skills upstream retired and files it removed from a surviving
 skill. The nightly job runs `python3 test/install_ecosystem.py --accept-known-drift`, which
@@ -940,7 +950,8 @@ entry that is present upstream again is reported in the job log so it can be rem
    explicitly (`npx hyperframes skills update <name>`).
 2. Re-verify every path in this file — the pointer-validity suite does this; it is part of step 3.
 3. `bash test/run.sh` — the stdlib suite, including the question-contract tests.
-4. Re-run the `CHECK_DEPRECATION_SIGNAL` probe (needs headless Chrome; not in `test/run.sh`).
+4. Re-run the `CHECK_DEPRECATION_SIGNAL` probe and `python3 test/verify_film_checks.py` (both need
+   headless Chrome; neither is in `test/run.sh`).
 5. **Walk § Behavior probes — every row, not the automated ones.** Most rows say
    *"Probe — manual"*, and each states its own re-read duty; that duty is written where an auditor
    reads the map, not where a bumper works, so it was reachable by nobody. For each `### SYMBOL`,

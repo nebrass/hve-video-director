@@ -9,7 +9,12 @@
   "skill_refs": {
     "motion-doctrine": "39d059e7f760e7961edc8ec75cfaae4243a4a1e8"
   },
-  "skill_refs_note": "Skills taken from a later commit of the same source, because the copy at `ref` no longer works with the current CLI, which is not pinned. motion-doctrine: its seam gate read the page before the player's seek had finished, so correct transitions beside a video failed (CLI 0.9.22 and later, heygen-com/hyperframes#7378, repaired in #7454), and it sends no Studio key, which CLI 0.10.59 and later require (#10368, repaired in #10609). Between the two commits only that script and its reference page changed. The newer copy needs CLI 0.10.11 or later. Verified 2026-12-28 on ten versions from 0.10.11 to 0.10.58; 0.10.59 and later rest on upstream's own report. Remove an entry when `ref` moves past it.",
+  "skill_refs_note": "Skills taken from a later commit of the same source, because the copy at `ref` no longer works with the current CLI, which is not pinned. motion-doctrine: its seam gate read the page before the player's seek had finished, so correct transitions beside a video failed (CLI 0.9.22 and later, heygen-com/hyperframes#7378, repaired in #7454), and it sends no Studio key, which CLI 0.10.59 and later require (#10368, repaired in #10609). Between the two commits only that script and its reference page changed. The newer copy needs CLI 0.10.11 or later. Verified 2026-12-28 on ten versions from 0.10.11 to 0.10.58, and in CI on 0.10.79; 0.10.59 to 0.10.78 were not run. Remove an entry when `ref` moves past it.",
+  "cli": {
+    "package": "hyperframes",
+    "version": "0.10.58"
+  },
+  "cli_note": "The HyperFrames CLI the pinned companions were last run with on a real film: the 0.5.0 changelog film, 2026-12-28. test/verify_film_checks.py runs them against this version on every push and against the newest one nightly. Move it only after that check passes on the new version and a real film has rendered with it.",
   "known_drift": {
     "recorded": "2026-11-19",
     "retired_skills": [
