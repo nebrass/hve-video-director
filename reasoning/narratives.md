@@ -57,6 +57,11 @@ what depends on what. Preserve the reader's anchor across cuts; no gratuitous tr
 of interchangeable cards. Use Three.js only when spatial understanding warrants it under the
 existing ceiling and taxonomy. An authorized pre-rendered Blender shot can be supplied media
 when depth matters; neither Blender nor a particular GPU is a prerequisite.
+For new Blender footage use the Phase-1 optional decision and `workflows/blender.md`.
+Prefer an exploded reveal where a replica is hidden behind another layer; cut to the
+existing flat diagram to explain ordinary routing. For Power BI, protect the actual data,
+slicers, axes, units and labels: reveal a blank plate first and show cleared UI locally,
+front-facing and stationary before an action. Do not animate quantitative comparisons in 3D.
 
 ## Visual review
 

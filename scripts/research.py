@@ -226,7 +226,7 @@ def coverage_map(context, board, frames):
                                         ("planned", "captured", "assembled"), cells[2:]):
             normalized = value.strip(" `*").lower()
             if normalized == "n/a - authored illustration" and phase == "phase-2":
-                if all(frames[n - 1]["extra"].get("capture") == "none" for n in mapped):
+                if all(frames[n - 1]["extra"].get("capture") in ("none", "blender") for n in mapped):
                     continue
             if (normalized in ("", "-", "—", "tbd", "missing", "unknown", "unresolved")
                     or normalized.startswith(("pending", "n/a"))):

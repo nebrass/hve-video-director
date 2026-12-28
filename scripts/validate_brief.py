@@ -1934,6 +1934,22 @@ def current_status(
             research["revision"] = revision + int(not revision or research["bindings"] != prior)
         except (OSError, ValueError, ArithmeticError, BriefFormatError) as exc:
             research = {"problems": [str(exc)], "bindings": {}, "affected_claims": [], "affected_frames": []}
+    blender = None
+    bound_blender = any("blender" in s for s in state["phases"].values())
+    has_record = (project_dir / ".hve/blender.json").exists()
+    try:
+        board_path = find_storyboard(project_dir)
+        if bound_blender or has_record or (board_path and re.search(
+                r"(?im)^\s*-\s*(?:capture:\s*blender\b|blender_shot:)", board_path.read_text(encoding="utf-8"))):
+            from blender_shots.contract import freshness
+
+            frames = parse_storyboard(read_storyboard(project_dir)[1])["frames"] if board_path else []
+            blender = freshness(project_dir, frames, values)
+            if bound_blender and not has_record:
+                raise ValueError("restore the bound Blender decision")
+    except (OSError, ValueError, TypeError, KeyError, BriefFormatError) as exc:
+        if bound_blender or has_record or not isinstance(exc, (OSError, UnicodeError)):
+            blender = {"issues": {"phase-1": [str(exc)]}, "hashes": {}}
     phase_status: dict[str, dict[str, Any]] = {}
     stale_phases = []
     for phase in PHASES:
@@ -1957,6 +1973,9 @@ def current_status(
             and stamp.get("stage") == expected_stage
             and stamp.get("fingerprint") == expected_fingerprint
             and stamp.get("revision") == expected_revision
+            and (not blender or (not stale_phases and not blender["issues"].get(phase)
+                                 and stamp.get("blender") == blender["hashes"].get(phase)))
+            and (blender or "blender" not in stamp)
             and (research is None or (not stale_phases and not research["problems"]
                                       and not research["pending"].get(phase)
                                       and stamp.get("research_revision") == research["revision"]
@@ -1998,6 +2017,8 @@ def current_status(
     }
     if research is not None:
         payload["research"] = research
+    if blender is not None:
+        payload["blender"] = blender
     context = {
         "story_fingerprint": story_fingerprint or "",
         "audio_fingerprint": audio_fingerprint or "",
@@ -2020,6 +2041,9 @@ def emit(payload: dict[str, Any], as_json: bool, *, stream: Any = sys.stdout) ->
         print(f"- {error}", file=stream)
     for problem in payload.get("research", {}).get("problems", []):
         print(f"- Research: {problem}", file=stream)
+    for phase, issues in payload.get("blender", {}).get("issues", {}).items():
+        for issue in issues:
+            print(f"- Blender {phase}: {issue}", file=stream)
     if payload.get("earliest_stale_phase"):
         print(
             "Earliest stale phase: " + payload["earliest_stale_phase"],
@@ -2721,7 +2745,8 @@ def keys_audit_payload(path: Path, text: str) -> dict[str, Any]:
             + " — findings below are numbered by position, so they may not match the "
             "headings in the file"
         )
-    hero_frames = [f for f in frames if f["runtime"] in hero["runtimes"]]
+    hero_frames = [f for f, original in zip(frames, document["frames"])
+                   if f["runtime"] in hero["runtimes"] or original["extra"].get("capture") == "blender"]
     # `user_directed: true` is exempt-but-visible: counted and shown, never a violation.
     counted = [f for f in hero_frames if not f["user_directed"]]
 
@@ -3214,6 +3239,12 @@ def command_stamp(project_dir: Path, phase: str, as_json: bool) -> int:
             if phase == "phase-1":
                 state["phases"][phase]["research"] = research["bindings"]
             state["phases"][phase]["research_revision"] = research["revision"]
+        if "blender" in payload:
+            issues = payload["blender"]["issues"].get(phase)
+            if issues:
+                emit(error_payload("; ".join(issues)), as_json, stream=sys.stdout if as_json else sys.stderr)
+                return 1
+            state["phases"][phase]["blender"] = payload["blender"]["hashes"][phase]
         write_state_atomic(project_dir / STATE_RELATIVE_PATH, state)
     except (BriefFormatError, StateFormatError) as error:
         emit(error_payload(str(error)), as_json, stream=sys.stdout if as_json else sys.stderr)

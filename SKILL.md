@@ -7,6 +7,7 @@ description: >
   Use for architecture explainers, engineering onboarding, sprint/release and incident reviews,
   proposals and narrated executive or PowerPoint videos from scoped code, GitHub PRs, Jira,
   Confluence, documents, messages and metrics, including offline exports.
+  Optionally produces user-approved Blender footage when depth improves the story.
   Three content modes: promo (marketing), showcase (portfolio/demo), or tutorial (walkthrough/how-to). Triggers: "create video",
   "promo video", "showcase video", "tutorial video", "walkthrough video", "how-to video", "product video", "demo video",
   "launch video", "desktop app demo", "screen recording video", "record a screen region".
@@ -35,6 +36,11 @@ Phase-0 research may support a
 recommendation, but never infer, silently default, preselect, or answer for the user. If making a
 recommendation, put `Recommended - <reason>` in the option label/description; visible guidance is
 not consent.
+
+Blender is an optional **illustration producer**, never the film renderer or a fourth mode.
+Do not discover it at setup. Only offer justified shots after the Phase-1 visual ceiling;
+keep its decision separate from the Creative Brief and from transfer or spending authority.
+Keep using the host-neutral question contract on Claude Code and Copilot CLI.
 
 ## Invocation — the video request comes first
 
@@ -532,6 +538,9 @@ If validator migration_required is true → ask migration consent; on approval r
 If language_upgrade_required is true and a phase would run → use the consented language upgrade
   above; do not interpret historical freshness as permission for new generation
 If context.md missing → Phase 0
+If status reports Blender issues → follow workflows/blender.md at the earliest affected
+  checkpoint. Reuse unchanged brief choices. A declined or legacy film with no bindings
+  has no Blender prerequisites, prompts or probes.
 If research alone reopened Phase 1 and story.confirmed is true → re-review affected claims
   and frames at Phase 1 without recollecting unchanged brief choices; revisit Phase 0 if
   scope changed. Keep all subsequent checkpoints, including the intentional skip review.
@@ -541,7 +550,7 @@ If storyboard.md missing → Phase 1
 Determine whether Phase 2 is needed from storyboard.md (frame metadata is the `- key: value`
   bullet block under each `## Frame N` heading; `product_surface` is a frontmatter key):
   - REQUIRED when frontmatter `product_surface` is `ui`, or any frame's `capture` bullet is
-    screenshot, screencast, screen-recording, terminal, terminal-clip, or supplied.
+    screenshot, screencast, screen-recording, terminal, terminal-clip, supplied or blender.
   - SKIPPED when frontmatter `product_surface` is `none` and no frame requests capture.
 If Phase 2 is required and any planned capture lacks its accepted output → Phase 2:
   - screenshot: the frame's bound `screenshot` exists and is non-empty
@@ -565,6 +574,7 @@ If Phase 2 is required and any planned capture lacks its accepted output → Pha
   - terminal-clip: non-empty MP4 exists, or the storyboard was rewritten to `capture: terminal`
     and its non-empty scene file exists
   - supplied: named supplied file exists and is non-empty
+  - blender: the shot has an accepted current draft (final is not a Phase-2 prerequisite)
 If no DESIGN.md or scenes/ → Phase 3
 If no index.html → Phase 4
 If .hve/vo-sections.pending.json exists → Phase 5 (finish the exact-request synthesis round)
@@ -610,6 +620,7 @@ mix/encode/render. Verify prerequisites:
 ```
 Phase 1 requires: context.md
 Phase 2 requires: context.md + storyboard.md + fresh Phase-1 stamp
+  A planned Blender clip is produced here, never required to start its own producer.
 Phase 3 requires: context.md + storyboard.md, plus completion of every capture requested by the
   storyboard, and a fresh Phase-2 stamp. Read the requests from each frame's `- key: value`
   bullet block; `product_surface` is a frontmatter key, not a frame bullet. In particular, a
@@ -624,6 +635,9 @@ Phase 3 requires: context.md + storyboard.md, plus completion of every capture r
   `replay_flow.py check --recording "<recording>" [--steps "<recording_steps>"] -o "<clip>"`;
   any failure BLOCKS Phase 3 the same way — a re-recorded flow stales every clip cut from it. Frontmatter `product_surface: none` with no requested captures has no Phase-2 artifact
   prerequisite, but the intentional Phase-2 skip must still have a fresh Phase-2 stamp.
+  A Blender binding needs a verified draft for Phase 3 and verified final before scene
+  dispatch and Phase 4. Use workflows/blender.md and the same status/require/stamp checks
+  on jump. Never count an illustration toward real capture, even if the MP4 exists.
   Capture-coverage gate (orchestrator-enforced; promo/showcase only): before authoring
   scenes, if frontmatter `product_surface` is `ui` and NO storyboard frame binds an existing real
   capture (a `screenshot` or `clip` bullet naming a real file — `screenshot: none — connective

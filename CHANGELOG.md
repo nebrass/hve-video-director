@@ -14,6 +14,13 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Added
 
+- Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
+  per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.
+- Default to the latest stable Blender release, with numeric discovery, explicit offline
+  handling, installed LTS fallback and a project version lock after successful use.
+- Blender retakes discard CPU-fallback frames, restore the accepted movie if publication fails,
+  and share one time limit. Portals follow the camera path and motion continues through the seam.
+
 - Optional mixed-source engineering and executive research, scoped offline export readers,
   private claim-to-frame traceability and targeted evidence review on resume. No new Creative
   Brief fields, modes or storyboard keys.

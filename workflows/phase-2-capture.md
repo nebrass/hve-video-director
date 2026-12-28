@@ -44,6 +44,9 @@ frame's `capture` bullet before asking for a web source:
 - Run the native screen path only for `screen-recording` frames.
 - Run the terminal path only for `terminal` or `terminal-clip` frames.
 - For `supplied`, verify the storyboard's exact file exists and is non-empty.
+- For `blender`, produce the approved draft per `workflows/blender.md`, even without UI.
+  The Phase-2 checkpoint reviews its motion, not its final look. Never ask for a browser
+  because of this binding. Never pass an illustration off as a product capture.
 - If `product_surface: ui` but no real product artifact is bound to a frame (web capture,
   native screen recording, or supplied screenshot/clip), return to Phase 1 and repair the
   capture plan; the real product cannot be the spine without a bound artifact.

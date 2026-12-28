@@ -822,3 +822,28 @@ pacing with an optional `hve.t` override serves the native export today and the 
 *Per-action consent for recorded steps* — thirty prompts per flow makes each one meaningless; the
 user authored these steps, and the honest consent unit is the flow they demonstrated, disclosed
 whole.
+
+---
+
+## ADR-012 — Optional pre-rendered illustration footage
+
+**Decision.** Narrow ADR-003's input boundary: an optional producer can manufacture an
+approved illustration clip before composition. It cannot preview or render the film, own
+seams, decide the story, assert product evidence, or substitute its checks for HyperFrames.
+Blender is neither a content mode nor a browser runtime. A camera move does not select it.
+It shares the visual ceiling and hero accounting. A flat choice bars **new** generated 3D;
+it does not retroactively disallow a supplied movie. UI readability and mockup tilt limits
+apply in the image regardless of how the image was made; a spatial scene is not a UI card.
+
+**Ownership.** Under ADR-006 incubate only a bounded, data-only clip adapter at this gap.
+HVE owns eligibility, authorization, the shot/asset handoff, and verification against intent.
+Mechanical scene routines are isolated, attributed adaptations of two explicitly pinned
+non-HyperFrames sources, not imported prompts or copies of official mechanisms (ADR-002).
+Keep them separate from the ecosystem allowlist and review their provenance independently.
+Delegate the producer if an upstream replacement proves the same end-to-end contract.
+
+**Consequences.** Phase 2 accepts motion drafts; Phase 3 fixes the design, checks final
+footage before dispatch, and never gives a builder the private job. Changes reopen only the
+affected media and dependent checkpoints. A failed or revoked attempt cannot publish late.
+An available device, an authenticated service and an approved shot confer different rights.
+Nothing in this decision authorizes an upload, provisioning, or spend.

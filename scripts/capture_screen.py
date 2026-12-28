@@ -182,9 +182,9 @@ def _duration_arg(duration):
     return format(duration, "g")
 
 
-def run_command(command):
+def run_command(command, timeout=None):
     return subprocess.run(
-        command, capture_output=True, text=True, shell=False)
+        command, capture_output=True, text=True, shell=False, timeout=timeout)
 
 
 def _x11_screen_size(env):
@@ -392,13 +392,13 @@ def _validated_timing(video, expected_duration):
     return actual_duration, actual_frames, failures
 
 
-def validate_clip_contract(path, expected_duration):
+def validate_clip_contract(path, expected_duration, timeout=None):
     if not path.is_file() or path.stat().st_size == 0:
         raise CaptureError(f"Normalized output is missing or empty: {path}")
     result = run_command([
         "ffprobe", "-v", "error", "-count_frames", "-show_streams",
         "-show_format", "-of", "json", str(path),
-    ])
+    ], **({} if timeout is None else {"timeout": timeout}))
     if result.returncode != 0:
         raise CaptureError(
             f"ffprobe could not validate {path}: {result.stderr.strip()}")

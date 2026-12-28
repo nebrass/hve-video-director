@@ -48,6 +48,8 @@ test/*
 !test/install_ecosystem.py
 !test/check_shell_portability.py
 !test/preview_evidence.py
+!test/preview_blender.py
+!test/pin_blender.py
 !test/unit/
 test/unit/__pycache__/
 
@@ -67,5 +69,10 @@ graphify-out/
 # Managed by `npx hyperframes skills update` / `npx skills add`; never vendored here.
 .agents/
 .hve-ecosystem/
+.hve/blender/
+.hve/blender.json
+.hve/blender.lock
+*.blend
+*.blend1
 .claude/skills/
 agent/

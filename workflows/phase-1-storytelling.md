@@ -573,6 +573,10 @@ and `music_strategy` remain the user's in Step 1.5. A derived curve may only sha
 
 ## Step 1.4b: Scene Analysis
 
+Identify beats that need actual perspective, self-occlusion, a material read or a signature
+spatial reveal. Keep the *reason* technology-neutral. An ordinary gateway diagram remains
+GSAP + SVG. Do not select Blender or ask for compute here.
+
 For each beat planned above, answer the thirteen questions in `reasoning/scene-analysis.md` and write
 the resulting **director keys** as ordinary `- key: value` bullets in that frame's metadata block in
 Step 1.6 (`templates/storyboard.md` carries the key list and a filled example). That file owns the questions,
@@ -703,7 +707,7 @@ would have earned one records the rejection so the user can see what the choice 
     "header": "3D & canvas",
     "options": [
       { "label": "Allow where earned", "description": "Recommended - a frame gets Three.js, a GPU shader hero, or the real UI rendered in canvas only when what it must communicate cannot be shown flat: depth you can see through, how parts fit together, sheer count, or one monumental product beat. This grants nothing on its own - derivation still decides, and most frames stay flat either way. Any frame that earns one is named in the storyboard before it is built." },
-      { "label": "Keep it flat", "description": "No WebGL, no GPU shader heroes, no canvas rendering of the real UI - film-wide. Frames that would have earned one degrade to their flat equivalent, and each records what it gave up. Lottie accents, CSS motifs and every GSAP choreography are unaffected. This caps how a frame is rendered, not how much it moves - camera moves and transitions are unchanged." }
+      { "label": "Keep it flat", "description": "No newly generated Blender shots, WebGL, GPU shader heroes or canvas rendering of the real UI. Existing supplied media stays available. Frames that would have earned one degrade to their flat equivalent and record what they gave up. Lottie, CSS and GSAP are unaffected." }
     ],
     "multiSelect": false
   }]
@@ -712,6 +716,28 @@ would have earned one records the rejection so the user can see what the choice 
 
 Record `visual_ceiling: derived | flat`. Never re-offer it per frame, and never treat `derived`
 as the user asking for 3D.
+
+**Optional generated footage.** Only if a beat above earns real spatial depth that a
+browser treatment cannot communicate as well, or the user explicitly names Blender,
+resolve the choice here. Explain the specific gain and the alternative. A flat ceiling
+bars production; clarify an explicitly conflicting request before proceeding. Do not
+ask with no candidate, after refusal, or on unchanged resume. “3D” alone is not consent.
+Reflect a stated answer in the summary instead of repeating the question. Otherwise ask:
+
+```json
+{"questions":[{"header":"3D shots","question":"Use Blender for the proposed shots? The moving view reveals hidden parts, but rendering takes longer. Timing is unknown until you opt in.","options":[
+  {"label":"Use Blender for these shots","description":"Check availability, then show the estimate and scope for approval."},
+  {"label":"Continue without Blender","description":"Use the proposed browser animation or supplied footage instead."},
+  {"label":"Choose individual shots","description":"Review the named beats and select a subset."}
+],"multiSelect":false}]}
+```
+
+For a subset use the neutral picker with at most four choices per question or free text.
+On no, record `decline --confirmed` with the installed `scripts/render_blender.py`
+and `--project-dir "$PROJECT_DIR"`; continue without discovery. No answer means no work,
+not consent or a permanent refusal. On yes load `workflows/blender.md`. Summarize the choice
+outside the brief, preserving both existing Phase-1 approvals. Do not mark a suggested shot
+`user_directed: true` merely because it was accepted.
 
 **It is consumed in Step 1.6, not later.** Runtime is decided where the director keys are
 written, so the ceiling applies there — step 2b of the selection procedure in
@@ -871,6 +897,7 @@ claim a run shape nobody agreed to.
 
 Then close Step 1.4c's deferred rows (transitions, duration variance), now that every frame's
 `duration` and `transition_in` exist.
+Re-run `keys-audit` on the written storyboard, including generated heroes in the same budget.
 
 Set `web_capture_source: n/a` when no frame requests web capture. When web capture is planned,
 write `web_capture_source: pending`; Phase 2 must ask whether to navigate or attach to an
@@ -946,6 +973,8 @@ per-frame negotiation.
 ### Capture type per frame (optional)
 
 Each product/spine frame defaults to a still **screenshot**. Connective title/text/CTA frames
+with approved generated footage instead write `- capture: blender`, `- blender_shot: <slug>`,
+the final `clip` path and trim as in `workflows/blender.md`. Other connective beats
 use `capture: none`. A frame may instead be a **clip** (real motion footage) by setting
 `capture` to `screencast` (web app, Phase 2),
 `screen-recording` (native desktop or non-browser app — requires `capture_duration`

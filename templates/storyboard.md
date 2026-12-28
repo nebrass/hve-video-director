@@ -82,7 +82,8 @@ web_capture_source: {navigate | attached-session | pending | n/a}
 - poster: {n}s
 - window: {start}s → {end}s
 - screenshot: public/screenshots/scene-{NN}-{desc}.png
-- capture: {none | screenshot | screencast | screen-recording | terminal | terminal-clip | supplied}
+- capture: {none | screenshot | screencast | screen-recording | terminal | terminal-clip | supplied | blender}
+- blender_shot: {stable approved slug, Blender only}
 - capture_duration: {seconds}
 - capture_region: {x,y,w,h}
 - recording: recordings/{name}.json
@@ -168,7 +169,8 @@ would break.
 | Key | Meaning |
 |---|---|
 | `screenshot` | REQUIRED for a spine/product frame — the real capture this frame composites on screen. Write `none — connective tissue` for an intentional text/title/stat/CTA beat. A promo/showcase storyboard where NO frame names a screenshot or clip trips the Phase-3 capture-coverage gate unless `product_surface` is `none` |
-| `capture` | `none`, `screenshot`, `screencast`, `screen-recording`, `terminal`, `terminal-clip` or `supplied`. Default `screenshot` for a product/spine frame, `none` for connective beats |
+| `capture` | `none`, `screenshot`, `screencast`, `screen-recording`, `terminal`, `terminal-clip`, `supplied` or `blender` (generated illustration only). Default `screenshot` for a product/spine frame, `none` for connective beats |
+| `blender_shot` | Only with `capture: blender`: approved stable slug, independent of frame number. Requires a unique `clip` and explicit `clip_out` excluding the outgoing handle. Never a runtime, credential or research ID. |
 | `capture_duration` | REQUIRED with `capture: screen-recording` — the fixed native recording duration in seconds |
 | `capture_region` | `screen-recording` only, optional — `x,y,w,h`; omit for the full desktop |
 | `recording` | binds a user-recorded browse flow (a DevTools Recorder JSON export under `recordings/`) as this frame's navigation source. While bound, replay of the recorded steps is the only navigation — never improvised (ADR-011). Rides with `capture: screencast` (a filmed segment of the flow) or `capture: screenshot` (a still at the range end); contract in `patterns/recorded-flow-capture.md` |
