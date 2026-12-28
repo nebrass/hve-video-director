@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from test_validate_brief import ProjectCase, ROOT
@@ -14,7 +15,7 @@ from test_validate_brief import ProjectCase, ROOT
 sys.path.insert(0, str(ROOT / "scripts"))
 from blender_shots import contract as c
 from blender_shots.local import begin, check_attempt, current_job
-from blender_shots.studio import errors
+from blender_shots.studio import configure, errors
 from stitch_clip import sequence_command
 from validate_brief import parse_storyboard
 
@@ -163,6 +164,25 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), c.builder())
             (install / "scripts/blender_shots/studio.py").write_text("changed")
             self.assertNotEqual(subprocess.run(cmd, cwd=install / "scripts", capture_output=True).returncode, 0)
+
+    def test_nvidia_shots_denoise_on_the_gpu(self):
+        def configured(backend, samples=64, **settings):
+            gpu = SimpleNamespace(type=backend, id="gpu", name="GPU", use=False)
+            prefs = SimpleNamespace(devices=[gpu], get_devices_for_type=lambda kind: [gpu],
+                                    has_active_device=lambda: gpu.use)
+            bpy = SimpleNamespace(context=SimpleNamespace(preferences=SimpleNamespace(
+                addons={"cycles": SimpleNamespace(preferences=prefs)})))
+            scene = SimpleNamespace(render=SimpleNamespace(), cycles=SimpleNamespace(**settings))
+            configure(bpy, scene, dict(backend=backend, samples=samples, seed=1,
+                                       devices=[] if backend == "CPU" else [0]))
+            return scene.cycles
+
+        for backend in ("OPTIX", "CUDA"):
+            self.assertTrue(configured(backend, denoising_use_gpu=False).denoising_use_gpu, backend)
+        for backend in ("CPU", "METAL", "HIP", "ONEAPI"):
+            self.assertFalse(configured(backend, denoising_use_gpu=False).denoising_use_gpu, backend)
+        self.assertFalse(hasattr(configured("OPTIX"), "denoising_use_gpu"), "older release without the setting")
+        self.assertFalse(configured("OPTIX", samples=2, denoising_use_gpu=False).use_denoising)
 
     def test_moving_panel_interior_crossing_on_both_canvases(self):
         for w, h in ((1920, 1080), (1080, 1920)):
