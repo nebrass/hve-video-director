@@ -136,12 +136,17 @@ def current_job(project, sid, stage):
     return job(project, sid, stage, shot)
 
 
-def begin(project, sid, stage):
+def begin(project, sid, stage, *, transfer=False):
     with locked(project):
         task = current_job(project, sid, stage)
         pending = directory(project, sid, stage) / "pending.json"
         if pending.exists():
-            require("quote" not in read(pending), "reconcile the connected job first")
+            prior = read(pending)
+            require("quote" not in prior, "reconcile the connected job first")
+            require(not transfer, "an attempt is pending; reconcile it, then --resume or retire it")
+            require(not prior.get("transfer"), "reconcile and retire the transferred attempt first")
+        if transfer:
+            task["transfer"] = True
         release = releases.pinned(project)
         if release:
             task["release"] = release
@@ -195,6 +200,8 @@ def execute(executable, folder, spec, seconds, *, sample=False):
     hashes = read(index) if index.exists() else {}
     missing = []
     for n in wanted:
+        require(not (folder / "cancelled").exists(), "render cancelled")
+        remaining(deadline)
         path = folder / f"{n:06}.png"
         if str(n) in hashes and path.is_file() and checksum(path) == hashes[str(n)]:
             continue

@@ -10,6 +10,12 @@ Install the same trusted skill on both ends. Use the latest stable Blender by de
 a dedicated, private spool on the worker. No shared paths, shell commands in jobs, downloads,
 secrets or code from the sender. A WSL controller may hand off to a Windows worker this way.
 Use the source machine's own path conventions, including on the return trip.
+On Linux and macOS the worker refuses a spool other users can write to and keeps each job
+folder owner-only. On Windows keep the spool inside the operator's own profile.
+
+Before shot approval run `python3 "$WORKER" --root "$SPOOL" capabilities` on the worker and
+return its JSON: backends, exact device names in index order, release and time limit. Approve
+only a backend and device listed there; nothing is submitted or rendered by this command.
 
 1. After storyboard approval and the Phase-1 stamp export a draft, or after design and
    Phase-2 approval export a final. The controller persists a pending operation **before**
@@ -26,11 +32,14 @@ python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
 
 ```bash
 python3 "$WORKER" --root "$SPOOL" --max-seconds 600 submit < order.json
+python3 "$WORKER" --root "$SPOOL" sample "$JOB_ID"
 python3 "$WORKER" --root "$SPOOL" run "$JOB_ID"
 python3 "$WORKER" --root "$SPOOL" status "$JOB_ID"
 python3 "$WORKER" --root "$SPOOL" fetch "$JOB_ID" > result.zip
 ```
 
+   `sample` renders one real frame from the same budget and returns its cost and configured
+   device. Return that to the director and compare it with the limit before `run`.
    The worker resolves stable releases only at `run`, never on submission, status or cleanup.
    For restricted networks use `--offline` before `run`; for an explicit stable executable
    use `--blender "$BLENDER"`. Existing projects transmit only the release number, not the
@@ -55,12 +64,20 @@ python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
    `cancel ID` signals only this operation; wait for `cancelled` before treating it as
    stopped. Unreachable or ambiguous means unknown, not free, successful or cancelled.
    Revocation blocks publication; explicitly cancel active work as well.
+   If a worker died and `cancelling` never ends, check on that machine that no Blender
+   process remains, then use `cancel ID --confirmed-stopped`. A live worker blocks it.
+   A transferred attempt also blocks local renders. Once the worker reports it cancelled,
+   cleaned or out of budget, release it on the director to allow a new ID; the old record stays:
+
+```bash
+python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
+  retire layers --stage draft "$JOB_ID" --confirmed-stopped
+```
+
 5. After acceptance or confirmed cancellation, `cleanup ID` on the worker removes the
    task's generated media and keeps the operation record so a replay cannot rerun it.
    Remove transfer copies under the agreed policy. Report unresolved cleanup. Never
    stop a shared service or remove the entire spool.
 
-For a failed manual return, first confirm the exact task has stopped and been cleaned.
-Only then use `render_blender.py --project-dir "$PROJECT_DIR" retire layers --stage draft
-"$JOB_ID" --confirmed-stopped`. The previous clip survives but is not current. Automatic
-jobs use [target reconciliation](blender-targets.md), never manual retirement.
+The previous clip survives a retirement but is not current. Automatic jobs use
+[target reconciliation](blender-targets.md), never manual retirement.

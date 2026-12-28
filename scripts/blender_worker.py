@@ -23,18 +23,21 @@ def main():
     action.add_parser("submit")
     action.add_parser("capabilities")
     action.add_parser("measure")
-    for name in ("status", "run", "fetch", "cancel", "cleanup"):
+    for name in ("status", "sample", "run", "fetch", "cancel", "cleanup"):
         cmd = action.add_parser(name)
         cmd.add_argument("identifier")
-        if name == "run":
+        if name in ("sample", "run"):
             cmd.add_argument("--resume", action="store_true")
+        elif name == "cancel":
+            cmd.add_argument("--confirmed-stopped", action="store_true",
+                             help="recover a dead worker after checking that no render process remains")
     args = cli.parse_args()
     root = args.root.resolve()
     require(1 <= args.max_seconds <= 86400, "invalid worker time budget")
     require(args.fixed_cents >= 0, "invalid quote")
     if args.action == "capabilities":
         from blender_shots.targets import environment
-        request = json.loads(sys.stdin.buffer.read(1024) or b"{}")
+        request = {} if sys.stdin.isatty() else json.loads(sys.stdin.buffer.read(1024) or b"{}")
         pin = request.get("release")
         if pin is not None:
             releases.version(pin)
@@ -56,13 +59,15 @@ def main():
         require(data.get("quote", {}).get("cents", 0) == args.fixed_cents, "price mismatch")
         return jobs.receive(root, data, args.max_seconds)
     identifier = jobs.job_id(args.identifier)
-    if args.action == "run":
+    if args.action in ("sample", "run"):
         return jobs.work(root, identifier, args.blender, args.max_seconds, resume=args.resume,
-                         offline=args.offline, cents=args.fixed_cents)
+                         offline=args.offline, cents=args.fixed_cents, sample=args.action == "sample")
     if args.action == "fetch":
         jobs.collect(root, identifier, sys.stdout.buffer)
         return None
-    return {"status": jobs.status, "cancel": jobs.cancel, "cleanup": jobs.cleanup}[args.action](root, identifier)
+    if args.action == "cancel":
+        return jobs.cancel(root, identifier, stopped=args.confirmed_stopped)
+    return {"status": jobs.status, "cleanup": jobs.cleanup}[args.action](root, identifier)
 
 
 if __name__ == "__main__":
