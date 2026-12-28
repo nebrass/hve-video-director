@@ -640,7 +640,7 @@ ANIM_SKILL_DIR=$(
 [ -n "$ANIM_SKILL_DIR" ] || { echo "ERROR: hyperframes-animation install dir not found — set ANIM_SKILL_DIR to the skill's path manually" >&2; }
 
 # Live path — registered as ANIMATION_MAP in compat/ecosystem.md; if upstream moves it, edit both.
-# The version is the CLI's own, so the packages this script fetches match it instead of the newest.
+# The skill is installed apart from the CLI, so name the CLI's version for the packages it fetches.
 HYPERFRAMES_SKILL_PKG_VERSION="$(npx --no-install hyperframes --version)" node "$ANIM_SKILL_DIR/scripts/animation-map.mjs" . --out .hyperframes/anim-map
 ```
 

@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A fixed HyperFrames version per film** — setup can install the version the companions were tested
   with inside a new film's folder, so a later HyperFrames update cannot change that film. It asks
   first, uses about 115 MB, changes nothing globally, and existing films are not touched. The
-  setup checker now reports the version `npx hyperframes` will really run, and the animation map
-  fetches packages that match it instead of the newest ones.
+  animation map now fetches packages that match the CLI instead of the newest ones. In a folder with
+  its own copy, the setup checker reports that copy, which is the one `npx hyperframes` runs there.
 
 ## [0.5.0] - 2026-12-28
 
