@@ -166,6 +166,12 @@ def set_up(film, companions, cli):
         code, output = run(step, film)
         if code != 0:
             raise RuntimeError(f"{step[0]} failed ({code}):\n{output[-2000:]}")
+    # The transition check looks for a browser elsewhere, so give both the same one.
+    code, output = run(["npx", "hyperframes", "browser", "path"], film)
+    browser = output.strip().splitlines()[-1] if output.strip() else ""
+    if code != 0 or not Path(browser).is_file():
+        raise RuntimeError(f"the CLI named no browser ({code}):\n{output[-2000:]}")
+    os.environ.setdefault("CHROME_PATH", browser)
     installed = film / "node_modules" / "hyperframes" / "package.json"
     return json.loads(installed.read_text(encoding="utf-8"))["version"]
 
