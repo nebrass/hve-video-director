@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 import sys
 import subprocess
+import time
 
-from blender_shots import jobs
+from blender_shots import jobs, releases
 from blender_shots.contract import require
 from blender_shots.local import probe
 
@@ -18,9 +19,11 @@ def main():
     cli.add_argument("--blender", type=Path)
     cli.add_argument("--offline", action="store_true", help="use installed stable releases without network lookup")
     cli.add_argument("--max-seconds", type=int, default=600)
+    cli.add_argument("--fixed-cents", type=int, default=0, help="operator-guaranteed all-in ceiling per job")
     action = cli.add_subparsers(dest="action", required=True)
     action.add_parser("submit")
     action.add_parser("capabilities")
+    action.add_parser("measure")
     for name in ("status", "sample", "run", "fetch", "cancel", "cleanup"):
         cmd = action.add_parser(name)
         cmd.add_argument("identifier")
@@ -32,19 +35,31 @@ def main():
     args = cli.parse_args()
     root = args.root.resolve()
     require(1 <= args.max_seconds <= 86400, "invalid worker time budget")
+    require(args.fixed_cents >= 0, "invalid quote")
     if args.action == "capabilities":
-        result = probe(args.blender, offline=args.offline)
+        from blender_shots.targets import environment
+        request = {} if sys.stdin.isatty() else json.loads(sys.stdin.buffer.read(1024) or b"{}")
+        pin = request.get("release")
+        if pin is not None:
+            releases.version(pin)
+        result = probe(args.blender, pin=pin, offline=args.offline or request.get("offline", False),
+                       deadline=time.monotonic() + 25)
         require(result["selected"], result["reason"])
-        chosen = {k: result["selected"].get(k) for k in ("version", "build", "cycles")}
-        return dict(chosen, selection=result["reason"], limit=args.max_seconds)
-    if args.action == "submit":
+        return dict(environment(result["selected"]), selection=result["reason"],
+                    limit=args.max_seconds, cents=args.fixed_cents)
+    if args.action in ("submit", "measure"):
         request = sys.stdin.buffer.read(65537)
         require(len(request) <= 65536, "oversized request")
-        return jobs.receive(root, json.loads(request), args.max_seconds)
+        data = json.loads(request)
+        if args.action == "measure":
+            from blender_shots.targets import measure
+            return measure(root, data, args.max_seconds, args.blender)
+        require(data.get("quote", {}).get("cents", 0) == args.fixed_cents, "price mismatch")
+        return jobs.receive(root, data, args.max_seconds)
     identifier = jobs.job_id(args.identifier)
     if args.action in ("sample", "run"):
         return jobs.work(root, identifier, args.blender, args.max_seconds, resume=args.resume,
-                         offline=args.offline, sample=args.action == "sample")
+                         offline=args.offline, cents=args.fixed_cents, sample=args.action == "sample")
     if args.action == "fetch":
         jobs.collect(root, identifier, sys.stdout.buffer)
         return None

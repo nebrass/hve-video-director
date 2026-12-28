@@ -581,6 +581,24 @@ honors a pinned project or interrupted job on resume. It accepts a bounded proce
 script or `.blend`. To reproduce a real separate-process test locally:
 `python3 -B test/unit/test_blender_worker.py --live` (append an executable path to override discovery).
 
+**Automatic target selection** is optional and separate from approving the shot. Use the
+[target guide](workflows/blender-targets.md) for policy JSON, worker setup, capability and
+provider limits, measurement, budget, cancellation, recovery and cleanup. Example requests:
+
+```text
+/hve-video-director Explain the stack. Compare my authorized local and studio workers for the Blender opening. Use the faster eligible option, no charges, two minutes of probes and ten minutes per render.
+/hve-video-director Make a Blender cutaway on my approved studio worker only. This laptop has no Blender. Ask before transferring procedural data. Keep dashboard footage and text here.
+```
+
+The controller supports a trusted local executable, an isolated process spool, or a
+preconfigured SSH worker. No accounts, remote sessions or rented infrastructure are
+created. A connector name alone is never a rendering capability. Hosted providers
+were not live-tested. The host-mediated path needs a compatible, permitted connection.
+For new projects, version selection precedes speed ranking: compare costs and timings
+among eligible workers on the newest measured stable release. For an approved Linux
+notebook, `render_blender.py --project-dir "$PROJECT_DIR" release --platform linux-x64.tar.xz`
+prints the official package URL and checksum without downloading it.
+
 ## Languages
 
 Language choices come from the **actual generation provider/model's current capabilities**, not

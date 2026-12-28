@@ -12,6 +12,9 @@ governs consent, draft and final checks through `scripts/render_blender.py`. No 
 discovery in setup or changes to the browser runtime vocabulary. Keep pins separate.
 `workflows/blender-worker.md` covers the explicit transfer boundary. Never put the project,
 research, code or a provider credential into a `scripts/blender_worker.py` job.
+Target grants and measurements in `workflows/blender-targets.md` are independent of
+creative scope. Only `scripts/blender_targets.py` selects an authorized worker. Resolve
+host-mediated connector operations from the actual runtime, never a guessed tool name.
 For source-led requests `workflows/research.md` and `reasoning/narratives.md` guide the
 director, not workers. `scripts/read_source.py` reads one untrusted export or named Git blob;
 `scripts/research.py` checks evidence type, CSV values, frame mappings and optional requirements.

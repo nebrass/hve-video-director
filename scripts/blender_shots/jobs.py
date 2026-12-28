@@ -12,7 +12,7 @@ from pathlib import Path
 from . import releases
 from .contract import (builder, checksum, directory, identity, locked, own, read, require,
                        validate_spec, write)
-from .local import begin, check_attempt, execute, png, probe, publish, validate_audit
+from .local import begin, check_attempt, execute, png, probe, publish, remaining, validate_audit
 
 
 def job_id(value):
@@ -23,6 +23,8 @@ def job_id(value):
 def order(task):
     data = {"version": 1, "id": task["attempt"], "builder": builder(), "spec": task["spec"],
             "seconds": task["seconds"]}
+    if "quote" in task:
+        data["quote"] = task["quote"]
     if "release" in task:
         data["release"] = task["release"]
     return data
@@ -43,15 +45,22 @@ def retire(project, sid, stage, identifier):
     with locked(project):
         pending = folder / "pending.json"
         task = read(pending)
-        require(task["attempt"] == job_id(identifier), "wrong attempt")
+        require(task["attempt"] == job_id(identifier) and "quote" not in task,
+                "wrong manual attempt; connected jobs require target cleanup")
         (folder / "accepted.json").unlink(missing_ok=True)
         pending.replace(folder / f"retired-{identifier}.json")
     return {"retired": identifier}
 
 
 def validate_order(data, limit):
-    require(isinstance(data, dict) and data.keys() - {"release"} == {"version", "id", "builder", "spec", "seconds"},
+    require(isinstance(data, dict) and data.keys() - {"quote", "release"} == {"version", "id", "builder", "spec", "seconds"},
             "expected one procedural order without external assets")
+    if "quote" in data:
+        quote = data["quote"]
+        require(isinstance(quote, dict) and quote.keys() == {"environment", "cents", "expires"}
+                and isinstance(quote["environment"], str) and re.fullmatch("[0-9a-f]{64}", quote["environment"])
+                and type(quote["cents"]) is int and quote["cents"] >= 0 and type(quote["expires"]) is int,
+                "invalid worker quote")
     if "release" in data:
         releases.version(data["release"])
     job_id(data["id"])
@@ -83,70 +92,97 @@ def receive(root, data, limit):
     return status(root, data["id"])
 
 
+def halted(folder, confirmed=False):
+    """No worker owns this job and no renderer outlived it. Windows needs the operator's word for the latter."""
+    try:
+        with locked(folder / "execution"):
+            if os.name == "nt":
+                return confirmed
+            with locked(folder / "renderer"):
+                return True
+    except OSError:
+        return False
+
+
 def status(root, identifier):
     folder = own(root, job_id(identifier))
-    data = read(folder / "order.json")
+    if not (folder / "state.json").exists():
+        return {"id": identifier, "state": "absent", "order": None}
+    order = folder / "order.json"
     state = read(folder / "state.json")
-    return dict(state, id=identifier, order=identity(data))
+    result = dict(state, id=identifier, order=identity(read(order)) if order.exists() else None)
+    if state["state"] in ("running", "cancelling"):
+        result["stopped"] = halted(folder)
+    return result
 
 
 def cancel(root, identifier, *, stopped=False):
+    """Also record an operation that never arrived, so that a late submission cannot run."""
     folder = own(root, job_id(identifier))
-    if stopped:
-        # The operator checked for orphaned renders; a live worker still holds this lock.
-        with locked(folder / "execution"), locked(folder, wait=60):
-            state = status(root, identifier)
-            if state["state"] in ("ready", "running", "failed", "cancelling"):
-                (folder / "cancelled").touch()
-                write(folder / "state.json", dict(state, state="cancelled"))
-        return status(root, identifier)
+    private(root, 0o022)
+    private(folder)
     with locked(folder, wait=60):
-        state = status(root, identifier)
-        if state["state"] in ("ready", "running", "failed"):
+        path = folder / "state.json"
+        state = read(path) if path.exists() else {"state": "ready"}
+        if state["state"] in ("ready", "running", "failed", "cancelling"):
             (folder / "cancelled").touch()
-            state["state"] = "cancelling" if state["state"] == "running" else "cancelled"
-            write(folder / "state.json", state)
+            done = state["state"] in ("ready", "failed") or halted(folder, stopped)
+            write(path, dict(state, state="cancelled" if done else "cancelling"))
     return status(root, identifier)
 
 
-def work(root, identifier, executable, limit, *, resume=False, offline=False, sample=False):
+def work(root, identifier, executable, limit, *, resume=False, cents=0, offline=False, sample=False):
     folder = own(root, job_id(identifier))
-    with locked(folder / "execution"):
+    require((folder / "order.json").exists(), "unknown operation")
+    with locked(folder / "execution", wait=1):
         started = time.monotonic()
         with locked(folder, wait=60):
             data = read(folder / "order.json")
             validate_order(data, limit)
-            state = status(root, identifier)
-            if state["state"] == "done" and (sample or not resume):
-                return state
-            require(state["state"] == "ready" or
-                    (resume and state["state"] in ("running", "failed", "done")), "not runnable; check status")
+            state = read(folder / "state.json")
+            before = state["state"]
+            if before == "done" and (sample or not resume):
+                return status(root, identifier)
+            require(before == "ready" or
+                    (resume and before in ("running", "failed", "done")), "not runnable; check status")
             require(not (folder / "cancelled").exists(), "cancelled")
-            if state["state"] == "running":
+            if before == "running":
                 state["remaining"] -= max(0, time.time() - state["started"])
+            quote = data.get("quote")
+            if quote:
+                require(quote["cents"] == cents and quote["expires"] > time.time(), "expired or changed price")
+                require("release" in data, "missing measured release")
+                state["remaining"] = min(state["remaining"], quote["expires"] - time.time())
+            else:
+                require(cents == 0, "manual jobs must be non-billable")
             require(0 < state["remaining"] <= data["seconds"], "operation runtime exhausted")
-            pin = state.get("version") or data.get("release")
-            selection = probe(executable, pin=pin, offline=offline)
+            state.update(state="running", started=time.time())
+            write(folder / "state.json", state)
+        # Discovery is slow: spend the job's own budget on it and leave the state lock free for a cancel.
+        deadline = started + state["remaining"]
+        outcome = "failed" if before == "running" else before
+        try:
+            selection = probe(executable, pin=state.get("version") or data.get("release"),
+                              offline=offline, deadline=deadline)
             chosen = selection["selected"]
             require(chosen, selection["reason"])
             require(state.get("build") in (None, chosen.get("build")), "Blender build changed; frames cannot mix")
-            executable = Path(chosen["path"])
-            spent = time.monotonic() - started
-            state.update(state="running", started=time.time() - spent, version=chosen["version"],
-                         build=chosen.get("build"), selection=selection["reason"])
-            write(folder / "state.json", state)
-        try:
-            report = execute(executable, folder, data["spec"], state["remaining"] - spent, sample=sample)
+            if quote:
+                from .targets import environment
+                require(environment(chosen)["environment"] == quote["environment"],
+                        "worker hardware or runtime changed; remeasure")
+            with locked(folder, wait=60):
+                require(not (folder / "cancelled").exists(), "cancelled")
+                state.update(version=chosen["version"], build=chosen.get("build"), selection=selection["reason"])
+                write(folder / "state.json", state)
+            outcome = "failed"
+            report = execute(Path(chosen["path"]), folder, data["spec"], remaining(deadline), sample=sample)
             require(report["reopened"], "scene not reopened")
             require(report["version"] == state["version"], "Blender changed during execution")
-            state.update(state="ready" if sample else "done", version=report["version"])
-        except BaseException:
-            state.update(state="failed")
-            raise
+            outcome = "ready" if sample else "done"
         finally:
             with locked(folder, wait=60):
-                if (folder / "cancelled").exists():
-                    state["state"] = "cancelled"
+                state["state"] = "cancelled" if (folder / "cancelled").exists() else outcome
                 state["remaining"] = max(0, state["remaining"] - (time.monotonic() - started))
                 write(folder / "state.json", state)
     if sample:
@@ -176,18 +212,29 @@ def collect(root, identifier, output):
             bundle.writestr("receipt.json", json.dumps({"order": identity(data), "files": hashes}))
 
 
+def sweep(folder):
+    """Keep the small receipt as a tombstone: a repeated submit must not run again."""
+    if (folder / "order.json").exists():
+        spec = read(folder / "order.json")["spec"]
+        for name in files(spec) + ["frames.json", "request.json", "shot.blend1"]:
+            own(folder, name).unlink(missing_ok=True)
+        for number in range(1, spec["frames"]+1):
+            own(folder, f"{number:06}.partial.png").unlink(missing_ok=True)
+    write(folder / "state.json", {"state": "cleaned"})
+
+
+def archive_limit(spec):
+    """The largest bundle that could still be valid, with room for ZIP headers and the receipt."""
+    names = files(spec)
+    return sum(largest(name, spec) + 1024 for name in names) + 8_000_000
+
+
 def cleanup(root, identifier):
     folder = own(root, job_id(identifier))
     with locked(folder / "execution"), locked(folder):
         state = status(root, identifier)
         require(state["state"] in ("cancelled", "failed", "done", "cleaned"), "job still active")
-        # Keep the small receipt as a tombstone: a repeated submit must not run again.
-        data = read(folder / "order.json")
-        for name in files(data["spec"]) + ["frames.json", "request.json", "shot.blend1"]:
-            own(folder, name).unlink(missing_ok=True)
-        for number in range(1, data["spec"]["frames"]+1):
-            own(folder, f"{number:06}.partial.png").unlink(missing_ok=True)
-        write(folder / "state.json", {"state": "cleaned"})
+        sweep(folder)
     return status(root, identifier)
 
 

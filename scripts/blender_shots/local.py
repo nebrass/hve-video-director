@@ -61,8 +61,10 @@ def invoke(executable, folder, request, timeout):
     with tempfile.TemporaryFile() as log:
         deadline = time.monotonic() + timeout
         try:
-            with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
-                                  stdout=log, stderr=subprocess.STDOUT) as result:
+            # Blender inherits this lock, so it stays held if the worker dies first (see jobs.halted).
+            with locked(folder / "renderer") as lock, subprocess.Popen(
+                    cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env, stdout=log, stderr=subprocess.STDOUT,
+                    pass_fds=() if os.name == "nt" else (lock.fileno(),)) as result:
                 try:
                     while result.poll() is None:
                         require(not (folder / "cancelled").exists(), "render cancelled")
@@ -141,8 +143,10 @@ def begin(project, sid, stage, *, transfer=False):
         task = current_job(project, sid, stage)
         pending = directory(project, sid, stage) / "pending.json"
         if pending.exists():
+            prior = read(pending)
+            require("quote" not in prior, "reconcile the connected job first")
             require(not transfer, "an attempt is pending; reconcile it, then --resume or retire it")
-            require(not read(pending).get("transfer"), "reconcile and retire the transferred attempt first")
+            require(not prior.get("transfer"), "reconcile and retire the transferred attempt first")
         if transfer:
             task["transfer"] = True
         release = releases.pinned(project)
@@ -154,7 +158,12 @@ def begin(project, sid, stage, *, transfer=False):
 
 
 def check_attempt(project, sid, stage, task):
-    require(read(directory(project, sid, stage) / "pending.json") == task
+    folder = directory(project, sid, stage)
+    if "quote" in task:
+        grant = read(folder / "dispatch.json")
+        require(grant["state"] == "unknown" and grant["id"] == task["attempt"]
+                and grant["policy"]["expires"] > time.time(), "expired or revoked grant")
+    require(read(folder / "pending.json") == task
             and current_job(project, sid, stage)["key"] == task["key"], "revoked or superseded attempt")
 
 

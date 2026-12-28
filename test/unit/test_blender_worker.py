@@ -20,7 +20,7 @@ from test_blender_shots import ROOT, ShotCase, c
 from blender_shots import jobs, local
 
 
-def synthetic_probe(executable, *, pin=None, offline=False):
+def synthetic_probe(executable, *, pin=None, offline=False, deadline=None):
     return {"selected": {"path": "unused", "version": pin or "5.2.0"}, "reason": "synthetic"}
 
 
@@ -124,7 +124,8 @@ class WorkerTests(ShotCase):
         with patch.object(jobs, "probe", return_value={"selected": None, "reason": "missing pin"}) as probe:
             with self.assertRaisesRegex(ValueError, "missing pin"):
                 jobs.work(self.root, self.identifier, None, 60, resume=True)
-            probe.assert_called_once_with(None, pin="5.2.0", offline=False)
+            self.assertEqual({k: v for k, v in probe.call_args.kwargs.items() if k != "deadline"},
+                             {"pin": "5.2.0", "offline": False})
 
     def test_order_and_return_must_match_the_pinned_version(self):
         data = dict(self.data, release="5.3.1")
@@ -181,11 +182,13 @@ class WorkerTests(ShotCase):
         jobs.receive(self.root, self.data, 60)
         folder = self.root / self.identifier
         c.write(folder / "state.json", {"state": "running", "remaining": 60, "started": time.time()})
-        self.assertEqual(jobs.cancel(self.root, self.identifier)["state"], "cancelling")
+        for owner in ("execution", "renderer"):  # A live worker, then a renderer that outlived it.
+            with c.locked(folder / owner):
+                self.assertIs(jobs.status(self.root, self.identifier)["stopped"], False)
+                self.assertEqual(jobs.cancel(self.root, self.identifier, stopped=os.name != "nt" or owner == "execution")
+                                 ["state"], "cancelling")
         with self.assertRaises(ValueError):
             jobs.cleanup(self.root, self.identifier)
-        with c.locked(folder / "execution"), self.assertRaises(OSError):
-            jobs.cancel(self.root, self.identifier, stopped=True)
         self.assertEqual(jobs.cancel(self.root, self.identifier, stopped=True)["state"], "cancelled")
         self.assertEqual(jobs.cleanup(self.root, self.identifier)["state"], "cleaned")
 
@@ -256,6 +259,60 @@ class WorkerTests(ShotCase):
         self.assertEqual((result["state"], result["sample_seconds"], result["configured"]), ("ready", .5, ["CPU"]))
         self.assertLessEqual(result["remaining"], 59.96)
         self.assertEqual(self.work()["state"], "done")
+
+    def test_cancel_during_discovery_stops_the_render(self):
+        jobs.receive(self.root, self.data, 60)
+        execute = Mock()
+
+        def probe(*args, **options):
+            self.assertEqual(jobs.cancel(self.root, self.identifier)["state"], "cancelling")
+            return synthetic_probe(*args, **options)
+
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.work(execute, probe)
+        execute.assert_not_called()
+        self.assertEqual(jobs.status(self.root, self.identifier)["state"], "cancelled")
+
+    def test_discovery_spends_the_job_budget_even_when_it_fails(self):
+        jobs.receive(self.root, self.data, 60)
+        budgets = []
+
+        def probe(*_, deadline, **__):
+            budgets.append(deadline - time.monotonic())
+            time.sleep(.05)
+            return {"selected": None, "reason": "none installed"}
+
+        with self.assertRaisesRegex(ValueError, "none installed"):
+            self.work(probe=probe)
+        state = jobs.status(self.root, self.identifier)
+        self.assertEqual(state["state"], "ready")
+        self.assertLessEqual(state["remaining"], 59.96)
+        self.assertLessEqual(budgets[0], 60)
+        folder = self.root / self.identifier
+        c.write(folder / "state.json", dict(c.read(folder / "state.json"), remaining=0))
+        with self.assertRaisesRegex(ValueError, "exhausted"):
+            self.work(probe=probe)
+        self.assertEqual(len(budgets), 1)
+
+    def test_cancelling_an_unknown_order_blocks_its_late_arrival(self):
+        self.assertEqual(jobs.status(self.root, self.identifier)["state"], "absent")
+        self.assertEqual(jobs.cancel(self.root, self.identifier)["state"], "cancelled")
+        self.assertEqual(jobs.receive(self.root, self.data, 60)["state"], "cancelled")
+        with self.assertRaises(ValueError):
+            self.work()
+
+    @unittest.skipIf(os.name == "nt", "inherited locks are POSIX")
+    def test_orphaned_renderer_keeps_the_job_owned(self):
+        folder = self.root / "job"
+        folder.mkdir()
+        with c.locked(folder / "renderer") as lock:
+            orphan = subprocess.Popen(["sleep", "30"], pass_fds=(lock.fileno(),))
+        try:
+            self.assertFalse(jobs.halted(folder, confirmed=True))
+        finally:
+            orphan.kill()
+            orphan.wait()
+        self.assertTrue(jobs.halted(folder))
 
 
 def live_roundtrip(binary):

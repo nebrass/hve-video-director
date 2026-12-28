@@ -16,6 +16,9 @@ Review upstream source and adapter changes before refreshing `compat/blender/sou
 with `python3 test/pin_blender.py <execution-tree> <camera-tree>` at the recorded commits.
 `scripts/blender_worker.py` accepts only the procedural order in `workflows/blender-worker.md`.
 The worker owns its executable and spool; the director verifies and publishes returned frames.
+`workflows/blender-targets.md` governs `scripts/blender_targets.py`. Keep grants local,
+explicit and revision-bound. New provider routes need an enforceable cost ceiling and
+idempotent reconciliation; do not discover them in Phase -1 or change global preferences.
 For engineering or business videos, load `workflows/research.md` and `reasoning/narratives.md`
 on demand. Narrative intent is not a mode. The optional private `.hve/research.json` is
 maintained by `scripts/research.py`; `scripts/read_source.py` reads one selected export or Git
