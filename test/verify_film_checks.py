@@ -19,7 +19,8 @@ The clips are the point. The old check passed the same film without them.
     python3 test/verify_film_checks.py                # the version recorded in the pin file
     python3 test/verify_film_checks.py --cli latest   # what the nightly job runs
 
-It needs npm, node, ffmpeg, a browser and the network, so it is not part of `test/run.sh`.
+It needs npm, node, ffmpeg and the network, and downloads the CLI's own browser when that is
+missing, so it is not part of `test/run.sh`.
 Exit 0: all four hold. Exit 1: one does not. Exit 2: the film could not be set up, which
 says nothing about the companions.
 """
@@ -144,7 +145,7 @@ def run(argv, cwd, timeout=240, **env):
 
 
 def set_up(film, companions, cli):
-    """Write the film, encode its clip, install one CLI into its folder and stamp the seams."""
+    """Write the film and its clip, install one CLI and its browser, and stamp the seams."""
     write_film(film)
     steps = (
         # The frame rate and keyframe spacing scripts/stitch_clip.py gives every real clip.
@@ -156,6 +157,8 @@ def set_up(film, companions, cli):
         # including the one the transition check starts for itself.
         ["npm", "install", "--prefix", film, "--save-exact", "--no-audit", "--no-fund",
          "--ignore-scripts", f"hyperframes@{cli}"],
+        # The animation map renders only with the browser the CLI manages itself.
+        ["npx", "hyperframes", "browser", "ensure"],
         ["node", companions / "motion-doctrine" / "scripts" / "seam-stamp.mjs",
          "--ledger", "ledger.json", "--write", "index.html"],
     )

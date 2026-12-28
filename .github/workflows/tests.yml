@@ -279,11 +279,9 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - name: Install the render browser
-        run: |
-          npx --yes puppeteer browsers install chrome-headless-shell
-          # Ubuntu blocks the browser's own sandbox unless user namespaces are allowed.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Ubuntu blocks the browser's own sandbox unless user namespaces are allowed.
+      - name: Let the render browser use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Install the HyperFrames ecosystem at the pinned commit
         run: python3 test/install_ecosystem.py --pinned --dest .agents/skills

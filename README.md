@@ -911,8 +911,7 @@ middle, end and dissolves. Review the images yourself. No account or paid voice 
 For CI parity, in an **isolated clean copy** run `python3 test/install_ecosystem.py --pinned
 --dest .agents/skills` then `HVE_REQUIRE_ECOSYSTEM=1 bash test/run.sh`. The separate nightly
 job tracks upstream with `--accept-known-drift`, not `--pinned`. To run the companion scripts on a
-small real film, use `python3 test/verify_film_checks.py` in the same copy; it needs npm, ffmpeg and
-a browser.
+small real film, use `python3 test/verify_film_checks.py` in the same copy; it needs npm and ffmpeg.
 
 ### Helper and portability checks
 
