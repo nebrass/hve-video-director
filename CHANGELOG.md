@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The CI check of the pinned GSAP hash no longer reports a refused download as a version that does
+  not exist. When jsDelivr answers with anything other than the file or a 404, the check reads the
+  same file from unpkg. A missing version and a wrong hash still fail. The logic moved from the
+  workflow into `test/verify_gsap_sri.py`, with offline tests.
+
 ## [0.5.0] - 2026-12-28
 
 > **On first run, accept "Restore pinned companions" when setup offers it.** This skill builds scenes
