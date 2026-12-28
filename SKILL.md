@@ -441,6 +441,33 @@ surface into storyboard frontmatter in Phase 1, then begin Phase 0.
 After creation, confirm with `Created project at: $PROJECT_DIR`. Recompute machine-specific
 absolute paths from the confirmed bindings each run — never persist them into a committed artifact.
 
+**Offer the film its own HyperFrames CLI.** The companions are pinned, while the globally installed
+CLI can change between two sessions on the same film. A copy in the film's folder is the one every
+`npx hyperframes` there runs, so nothing else in the workflow changes. Ask once, for a new film only:
+
+```json
+{
+  "questions": [{
+    "question": "Install a fixed HyperFrames version inside this film's folder?",
+    "header": "Film tool",
+    "options": [
+      { "label": "Install it for this film", "description": "Recommended - the version tested with the companions, unaffected by later updates. About 115 MB in node_modules; no global change." },
+      { "label": "Use my installed version", "description": "No download. A later HyperFrames update can change how this film checks and renders." }
+    ],
+    "multiSelect": false
+  }]
+}
+```
+
+Only after **Install it for this film**, run:
+
+```bash
+python3 -B "$SKILL_DIR/scripts/ecosystem.py" --film-cli "$PROJECT_DIR"
+```
+
+A failure leaves the folder unchanged: report it and continue with the installed CLI. It is never a
+prerequisite. `continue` and `jump` neither ask nor install, so a film keeps the version it began with.
+
 ### `continue`
 
 Resolve the intended output as described in Invocation. Missing request/scenario metadata is not

@@ -554,6 +554,24 @@ class RequirementsCheckerTestCase(unittest.TestCase):
         self.assertEqual(checks["whisper"]["state"], "ready")
         self.assertFalse(self.log.exists())
 
+    def test_a_local_hyperframes_is_reported_before_the_global_one(self):
+        """`npx hyperframes` runs the local copy, so that is the version to report."""
+        self.install_required_shims()
+        self.install_skills()
+        local = self.sandbox / "node_modules" / ".bin" / "hyperframes"
+        local.parent.mkdir(parents=True)
+        local.write_text(
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then printf '0.0.7\\n'; fi\nexit 0\n",
+            encoding="utf-8", newline="\n",
+        )
+        local.chmod(0o755)
+
+        report = json.loads(self.run_checker("--json").stdout)
+        check = next(item for item in report["checks"] if item["id"] == "hyperframes-cli")
+
+        self.assertEqual("ready", check["state"])
+        self.assertEqual("0.0.7", check["version"])
+
     def test_hyperframes_uses_custom_npmrc_cache_without_invoking_npm(self):
         self.install_required_shims(include_hyperframes=False)
         self.install_skills()

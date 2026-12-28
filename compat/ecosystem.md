@@ -77,7 +77,7 @@ pointer-validity suite on every `bash test/run.sh` where the ecosystem is instal
 | `CSS_ANIMATIONS_ADAPTER` | `hyperframes-animation` | `adapters/css-animations.md` | Zero-JS repeated motifs (shimmer/glow/pulse/grain) with finite iterations | M1 `reasoning/capability-catalog.md` (`decorative-loop`) — banned as idle motion inside a GSAP-choreographed scene (wall-clock desync) |
 | `WAAPI_ADAPTER` | `hyperframes-animation` | `adapters/waapi.md` | Native browser keyframes without a GSAP dependency; document-time seek, clip offsets expressed as `delay` | M1 `reasoning/capability-catalog.md` — weakest diagnostics of any runtime; last resort |
 | `ANIMATE_TEXT` | `hyperframes-animation` | `adapters/animate-text.md` | A **pointer**, not a catalog: it defers to Pixel Point's external `animate-text` skill for 24 named text-effect IDs and gives a GSAP fallback recipe. The catalog is deliberately not vendored, and that skill is **not installed here** — a storyboard naming an effect ID resolves to nothing until `npx skills add pixel-point/animate-text` runs | M1 `grammar/motion.md` + `reasoning/capability-catalog.md` (`text-choreography` by name). Treat named IDs as *unavailable* unless the upstream skill is installed; otherwise direct the effect in plain motion vocabulary |
-| `ANIMATION_MAP` | `hyperframes-animation` | `scripts/animation-map.mjs` | Node verifier that maps what actually animates across the timeline — ships with the skill, **not** exposed as a CLI subcommand | Phase 4 Step 4.7 (resolves the skill dir into `ANIM_SKILL_DIR`) |
+| `ANIMATION_MAP` | `hyperframes-animation` | `scripts/animation-map.mjs` | Node verifier that maps what actually animates across the timeline — ships with the skill, **not** exposed as a CLI subcommand. Its owner's `SKILL.md` documents `HYPERFRAMES_SKILL_PKG_VERSION`, which this pipeline sets to the CLI's version | Phase 4 Step 4.7 (resolves the skill dir into `ANIM_SKILL_DIR`) |
 
 ### `hyperframes-keyframes` — motion proof
 
@@ -300,9 +300,11 @@ it in a fenced command today.
 ## CLI surface
 
 Package: [`hyperframes`](https://www.npmjs.com/package/hyperframes) — invoked as `npx hyperframes
-<command>`, no local install required. **Version tested against:** `cli.version` in
-`compat/ecosystem-pin.json` (see yours with `npx --no-install hyperframes --version`). Treat the
-version as a *record*, not a branch condition — see Behavior probes.
+<command>`, which runs the copy in the film's folder when there is one and the installed CLI
+otherwise. **Version tested against:** `cli.version` in `compat/ecosystem-pin.json` (see yours with
+`npx --no-install hyperframes --version`). A new film can be given that version
+(`scripts/ecosystem.py --film-cli`); nothing requires it. Treat the version as a *record*, not a
+branch condition — see Behavior probes.
 
 | Command | Purpose | Flags we rely on | Notes |
 |---|---|---|---|
@@ -918,6 +920,12 @@ file records the CLI the pinned set was last run with on a real film, and
 transition, through `SEAM_STAMP`, `SEAM_VERIFIER`, `CHECK_GATE` and `ANIMATION_MAP`. The
 `film-checks` job does that on every push, and nightly with the newest CLI. When the nightly run
 fails, find the release that caused it with `--cli <version>` before changing a pin.
+
+`SKILL.md` offers each new film its own copy of that version, so an upstream release cannot change a
+film halfway through. The copy has to be in the film's folder: the companion scripts start
+`npx hyperframes` themselves, and no version written in a workflow command would reach them. This
+buys time and nothing more. The pinned companions are retired upstream, and moving to their
+replacements is the way out.
 
 **Known drift.** The pin file's `known_drift` lists the upstream changes a person has already
 looked at and not yet migrated: skills upstream retired and files it removed from a surviving

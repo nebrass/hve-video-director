@@ -439,17 +439,18 @@ resolve_npm_cache() {
 
 resolve_hyperframes_bin() {
   local found cache candidate
-  command_path found hyperframes 2>/dev/null || found=""
-  if [ -n "$found" ]; then
-    printf '%s' "$found"
+  # The order `npx hyperframes` uses: a local copy hides the global one.
+  if [ -x "./node_modules/.bin/hyperframes" ]; then
+    printf '%s' "./node_modules/.bin/hyperframes"
     return 0
   fi
   if [ -x "$SKILL_ROOT/node_modules/.bin/hyperframes" ]; then
     printf '%s' "$SKILL_ROOT/node_modules/.bin/hyperframes"
     return 0
   fi
-  if [ -x "./node_modules/.bin/hyperframes" ]; then
-    printf '%s' "./node_modules/.bin/hyperframes"
+  command_path found hyperframes 2>/dev/null || found=""
+  if [ -n "$found" ]; then
+    printf '%s' "$found"
     return 0
   fi
   capture_exact cache resolve_npm_cache

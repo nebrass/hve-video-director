@@ -20,7 +20,7 @@ that file, the Phase 3 `scenes/*.html`, and the Phase 5 audio (Step 4.3 has the 
 `INIT_SCAFFOLD` documents `init` and its starter examples for projects built *outside* this skill —
 worth reading as reference compositions, but never run `init` against `{project-dir}/` itself.
 
-`npx hyperframes` (no local install required) handles `lint`, `check`, `snapshot`, `preview`, and `render`. The bundled generation and verification scripts ship with the companion skills rather than the CLI: `hyperframes-animation` → `ANIMATION_MAP` (Step 4.7), `hyperframes-creative` → `CONTRAST_REPORT`, and `motion-doctrine` → `SEAM_STAMP` + `SEAM_VERIFIER` (Steps 4.5 and 4.6). Every path is registered in `compat/ecosystem.md`, and each script needs its owning skill's install directory resolved before it can run — there is no `hyperframes <subcommand>` equivalent for any of them.
+`npx hyperframes` (the copy in the film's folder when it has one, otherwise the installed CLI) handles `lint`, `check`, `snapshot`, `preview`, and `render`. The bundled generation and verification scripts ship with the companion skills rather than the CLI: `hyperframes-animation` → `ANIMATION_MAP` (Step 4.7), `hyperframes-creative` → `CONTRAST_REPORT`, and `motion-doctrine` → `SEAM_STAMP` + `SEAM_VERIFIER` (Steps 4.5 and 4.6). Every path is registered in `compat/ecosystem.md`, and each script needs its owning skill's install directory resolved before it can run — there is no `hyperframes <subcommand>` equivalent for any of them.
 
 ## Step 4.2: Pull Catalog Blocks (Optional but Recommended)
 
@@ -640,7 +640,8 @@ ANIM_SKILL_DIR=$(
 [ -n "$ANIM_SKILL_DIR" ] || { echo "ERROR: hyperframes-animation install dir not found — set ANIM_SKILL_DIR to the skill's path manually" >&2; }
 
 # Live path — registered as ANIMATION_MAP in compat/ecosystem.md; if upstream moves it, edit both.
-node "$ANIM_SKILL_DIR/scripts/animation-map.mjs" . --out .hyperframes/anim-map
+# The skill is installed apart from the CLI, so name the CLI's version for the packages it fetches.
+HYPERFRAMES_SKILL_PKG_VERSION="$(npx --no-install hyperframes --version)" node "$ANIM_SKILL_DIR/scripts/animation-map.mjs" . --out .hyperframes/anim-map
 ```
 
 Fix or justify each flagged tween — the tool flags, you judge (a dead zone is fine on a deliberate

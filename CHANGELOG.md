@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the recorded version and a nightly run uses the newest release, so the next incompatible release
   shows up within a day. Until now CI only checked that those scripts existed.
 
+- **A fixed HyperFrames version per film** — setup can install the version the companions were tested
+  with inside a new film's folder, so a later HyperFrames update cannot change that film. It asks
+  first, uses about 115 MB, changes nothing globally, and existing films are not touched. The
+  animation map now fetches packages that match the CLI instead of the newest ones. In a folder with
+  its own copy, the setup checker reports that copy, which is the one `npx hyperframes` runs there.
+
 ## [0.5.0] - 2026-12-28
 
 > **On first run, accept "Restore pinned companions" when setup offers it.** This skill builds scenes
