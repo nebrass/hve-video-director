@@ -42,6 +42,6 @@ if __name__ == "__main__":
                    "scripts/anim_lib.py", "scripts/recipes/hero_reveal.py", "scripts/recipes/exploded_view.py"]),
     ]
     adapters = {name: sha(ROOT / "scripts/blender_shots" / name)
-                for name in ("camera.py", "build.py", "studio.py", "local.py", "contract.py")}
+                for name in ("camera.py", "build.py", "studio.py", "local.py", "contract.py", "releases.py")}
     (DEST / "sources.json").write_text(json.dumps(dict(version=1, sources=sources, adapters=adapters),
                                                   indent=2, sort_keys=True) + "\n", encoding="utf-8")

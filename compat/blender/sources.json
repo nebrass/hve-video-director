@@ -1,9 +1,10 @@
 {
   "adapters": {
-    "build.py": "6919bdfeff7dfd01517f1fe421e9c8b06c366904fc5cc35d8901cd620520cc53",
+    "build.py": "7c046d782392be18fa98cb8aa6b1775475e12aab09fb56933ff368d34dc245e2",
     "camera.py": "1423394163597ff33598ee8e275bc3a8cd98f779bbaba559796e1b6c50190aaf",
-    "contract.py": "4446559ab70f98cc1f35cbc6d321e217596d3aedd0b7f87221b40f08e7ce6466",
-    "local.py": "0b6749abf67e8d8e58225f34e277bbc4e01dd0ac16c9bf7458279d8d143a1b2d",
+    "contract.py": "c63b4e11f33ce2ecc998b065280b67972758891a40919aeaa83f3a7ca4a45348",
+    "local.py": "a6b2f28927b85d5fef0da7cbab5bde400491ba295253e92bda6667d638ad7ef7",
+    "releases.py": "d40afb03bd82a0d8f6dade1dc231f33a60872b1cdce51a5808696b5c87a038c2",
     "studio.py": "13ce2785fbbc0d19e2e6c5086f41d9c55dacfdf9db963aee5f11d9527a44d465"
   },
   "sources": [

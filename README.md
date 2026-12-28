@@ -552,7 +552,12 @@ Blender produces editable illustration footage, not authentic UI evidence. Hyper
 still renders the film. [Shot controls and recovery](workflows/blender.md) cover the private
 decision, motion drafts, approved time limits and final publication. The two small adapted
 helpers retain [pinned sources and MIT notices](compat/blender/); Blender itself is not bundled.
-The tested local build is Blender 5.0.1 on Apple Silicon. Device availability, including
+New Blender work defaults to the **latest stable release**, resolved from the
+[official index](https://download.blender.org/release/) after opt-in. HVE selects that
+installed release, or reports an installed LTS fallback. It never installs or upgrades Blender.
+`--offline` skips the lookup and uses the newest installed stable; `--blender` selects a
+specific stable executable. A project keeps its tested version across resume. Preview builds
+are excluded. Device availability, including
 headless EEVEE, is measured per target. A host without a working runtime can use the normal
 HyperFrames path without changing any other choice.
 
