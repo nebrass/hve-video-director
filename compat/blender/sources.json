@@ -2,8 +2,8 @@
   "adapters": {
     "build.py": "d463e9d513d8bf03637ada6e4c5931f668b7b85cc649e27ed5bfe1ee9b5ec19d",
     "camera.py": "b34e4d63b2aa8fed57dc7963e9337bc06af5045ec59a9087efe286e6d4d5c68f",
-    "contract.py": "4703c7c96c12f4cd2f42e1af47b604bce741b41535a5f904f5cdd1680d7d638e",
-    "local.py": "72bb9aa0c0a0cbf1be6f416104747fa9c555560fc32410b6628dd95075feaaf5",
+    "contract.py": "ab6d8166f0dcf16b2a5d092ca3e4ef9c0c2cbdd84d392cd63b27e5d05a791d41",
+    "local.py": "641b806ae2e5f87c71dd3aaac84c2c4257f6282ecd4f336d40087b34ef9233e0",
     "releases.py": "d40afb03bd82a0d8f6dade1dc231f33a60872b1cdce51a5808696b5c87a038c2",
     "studio.py": "1bfacc949ef6d4dd00df172f5bc10116d65aad8ffae2f6e0d0636dd40b3488a4"
   },

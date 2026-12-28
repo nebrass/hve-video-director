@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import subprocess
+import time
 
 from blender_shots import jobs, releases
 from blender_shots.contract import require
@@ -41,7 +42,8 @@ def main():
         pin = request.get("release")
         if pin is not None:
             releases.version(pin)
-        result = probe(args.blender, pin=pin, offline=args.offline or request.get("offline", False))
+        result = probe(args.blender, pin=pin, offline=args.offline or request.get("offline", False),
+                       deadline=time.monotonic() + 25)
         require(result["selected"], result["reason"])
         return dict(environment(result["selected"]), selection=result["reason"],
                     limit=args.max_seconds, cents=args.fixed_cents)
@@ -51,11 +53,7 @@ def main():
         data = json.loads(request)
         if args.action == "measure":
             from blender_shots.targets import measure
-            jobs.validate_order(data, args.max_seconds)
-            require("release" in data, "missing release selection")
-            result = probe(args.blender, pin=data["release"], offline=True)
-            require(result["selected"], result["reason"])
-            return measure(Path(result["selected"]["path"]), data, args.max_seconds)
+            return measure(root, data, args.max_seconds, args.blender)
         require(data.get("quote", {}).get("cents", 0) == args.fixed_cents, "price mismatch")
         return jobs.receive(root, data, args.max_seconds)
     identifier = jobs.job_id(args.identifier)

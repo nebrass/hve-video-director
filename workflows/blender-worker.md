@@ -64,8 +64,9 @@ python3 "$SKILL_DIR/scripts/render_blender.py" --project-dir "$PROJECT_DIR" \
    `cancel ID` signals only this operation; wait for `cancelled` before treating it as
    stopped. Unreachable or ambiguous means unknown, not free, successful or cancelled.
    Revocation blocks publication; explicitly cancel active work as well.
-   If a worker died and `cancelling` never ends, check on that machine that no Blender
-   process remains, then use `cancel ID --confirmed-stopped`. A live worker blocks it.
+   `stopped: true` in `status` means neither the worker nor its renderer is alive; repeat
+   `cancel ID` to finish. Windows cannot prove the latter: check there that no Blender process
+   remains, then use `cancel ID --confirmed-stopped`. A live worker always blocks it.
    A transferred attempt also blocks local renders. Once the worker reports it cancelled,
    cleaned or out of budget, release it on the director to allow a new ID; the old record stays:
 

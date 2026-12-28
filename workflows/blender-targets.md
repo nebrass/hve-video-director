@@ -94,6 +94,8 @@ again before submission, and on the worker and returned archive. In an authorize
 Colab notebook, resolve the Linux artifact via `render_blender.py --project-dir "$PROJECT_DIR"
 release --platform linux-x64.tar.xz` and verify its SHA-256 instead of copying a sample's
 fixed version. This lookup does not authorize a download, runtime, or transfer.
+Set `probe_seconds` from 10 to 300; the worker ends each sample 5 seconds before the controller
+stops waiting. Estimates include repeated discovery, packing, verification and encoding.
 Planning samples two adjacent frames of the exact preset and stage. Do not switch between
 Cycles and EEVEE on a timing win. Within Cycles compare only allowed devices and successful
 single, combined or hybrid samples (`-1` within a GPU group means include the CPU).
@@ -115,9 +117,13 @@ grant. Record measured versus estimated performance and any unknowns separately.
 maximum cost and ID before submission. Use `status` and `resume` after disconnect, never
 another submission on a lost acknowledgement. `resume` checks the ID and order before
 continuing an accepted job, repairing failed work within budget, or fetching finished data.
+`resume` also finishes an import that was interrupted after publication, delivers an order
+the worker never received, and restarts a job whose worker and renderer have both ended.
 If status, output durability, expiry or cost is uncertain, stop and reconcile with the owner.
+A worker that acknowledged an order and then lost it stays blocked until its owner explains it.
 `cancel` signals only that job; `revoke` invalidates permission locally before attempting
-cancellation. Wait for confirmed stop. `cleanup` removes task media; reconcile any failure
+cancellation, including a sample still being measured. If the target is unreachable the
+permission is still withdrawn; repeat `revoke` until the stop is confirmed. `cleanup` removes task media; reconcile any failure
 and never delete the receipt by hand. Repeat for the approved final, with its own limits.
 
 ## Host-mediated MCP

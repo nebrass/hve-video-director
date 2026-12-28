@@ -22,6 +22,8 @@ working ecosystem installable again and makes the next upstream move visible wit
   cancellation, verified result import and job-owned cleanup without shared paths.
 - Worker device listing and one-frame samples, owner-only job folders, build-locked resumes,
   confirmed recovery of dead workers and retirement of transferred attempts.
+- Target grants stop samples and orphaned renders on revocation, bound returned bytes and
+  resume after an interruption at any step without a second submission.
 
 - Opt-in Blender illustration clips with isolated, pinned camera and studio adaptations,
   per-shot consent, full-motion framing checks, footage freshness and a synthetic proof.

@@ -91,7 +91,7 @@ def locked(project, wait=0):
                 if time.monotonic() >= give_up:
                     raise
                 time.sleep(.05)
-        yield
+        yield handle
 
 
 def builder():
