@@ -32,12 +32,18 @@ def references():
             yield symbol, owner, Path(template)
 
 
-def project_pin_matches(home):
+def pin_identity():
+    """Every commit a restored set comes from; a set made from any other is stale."""
     pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
+    newer = sorted(pin.get("skill_refs", {}).items())
+    return "\n".join([pin["ref"], *(f"{name} {ref}" for name, ref in newer)])
+
+
+def project_pin_matches(home):
     marker = home / ".hve-pin"
     try:
         return (not home.is_symlink() and not marker.is_symlink() and marker.is_file()
-                and marker.read_text(encoding="ascii").strip() == pin["ref"])
+                and marker.read_text(encoding="ascii").strip() == pin_identity())
     except (OSError, UnicodeError):
         return False
 
@@ -70,7 +76,6 @@ def probe(homes):
 def recover():
     if LOCAL.exists() or LOCAL.is_symlink():
         sys.exit(f"Refusing to replace {LOCAL}; inspect and move it aside first.")
-    pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(dir=".") as tmp:
         dest = Path(tmp) / "skills"
         subprocess.run([sys.executable, str(ROOT / "test/install_ecosystem.py"),
@@ -78,7 +83,7 @@ def recover():
         result = probe([dest])
         if not result.startswith("ready:"):
             sys.exit(result)
-        (dest / ".hve-pin").write_text(pin["ref"] + "\n", encoding="ascii")
+        (dest / ".hve-pin").write_text(pin_identity() + "\n", encoding="ascii")
         dest.rename(LOCAL)
         print(f"{LOCAL}: {result}")
 
@@ -94,6 +99,7 @@ if __name__ == "__main__":
         recover()
     elif args.verify_project:
         if not project_pin_matches(args.verify_project / LOCAL):
-            sys.exit("Project companions do not match the verified pin; inspect before recovery.")
+            sys.exit(f"Project companions do not match the verified pin. Inspect {LOCAL}, move it "
+                     "aside, then restore the pinned companions again.")
     else:
         print(probe(args.homes))

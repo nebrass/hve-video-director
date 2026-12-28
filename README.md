@@ -312,7 +312,8 @@ The scoped fix calls `python3 "$SKILL_DIR/scripts/ecosystem.py" --recover`. It i
 [verified commit](compat/ecosystem-pin.json) in a new `.hve-ecosystem/` under the source,
 checks registry paths, and refuses replacement. Keep it private and out of version control.
 The director reads this trusted selection before global companions, without changing any
-agent installation. If the folder exists but is damaged, inspect and move it aside first.
+agent installation. If the folder is damaged, or no longer matches the pin after you update this
+skill, inspect it and move it aside first.
 A path check is not a renderer or provider test. A missing required symbol must be restored
 before that step; optional capabilities retain their documented fallbacks.
 

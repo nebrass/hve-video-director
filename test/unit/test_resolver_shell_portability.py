@@ -120,7 +120,9 @@ class ResolverShellPortability(unittest.TestCase):
                 local = source / ".hve-ecosystem"
                 installed = make_skill(local, skill)
                 pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
-                (local / ".hve-pin").write_text(pin["ref"] if location == "recovered" else "stale")
+                current = "\n".join([pin["ref"], *(f"{name} {ref}" for name, ref
+                                                   in sorted(pin.get("skill_refs", {}).items()))])
+                (local / ".hve-pin").write_text(current if location == "recovered" else "stale")
                 if skill != "hve-video-director":
                     expected = installed
                 if "MEDIA_SKILL_DIR=" in block:

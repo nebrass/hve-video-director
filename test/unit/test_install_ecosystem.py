@@ -291,6 +291,117 @@ class PinnedInstallTests(unittest.TestCase):
         self.assertEqual(before, installer.resolved_commit(at_ref))
 
 
+class NewerSkillTests(unittest.TestCase):
+    """One skill may come from a later commit than the pin, and only by name.
+
+    The pin cannot move: the next upstream commit retired skills the registry needs. The
+    CLI is not pinned, so a pinned script that drives it can stop working. The transition
+    check did: `skill_refs` takes that one skill from the commit that repaired it.
+    """
+
+    SOURCE = "heygen-com/hyperframes"
+
+    def setUp(self):
+        self.tmp = Path(__import__("tempfile").mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
+
+    def _git(self, *args):
+        return subprocess.run(
+            ["git", "-C", str(self.upstream),
+             "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", *args],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+
+    def _commit(self, label):
+        for name in ("alpha", "beta"):
+            skill = self.upstream / "skills" / name
+            skill.mkdir(parents=True, exist_ok=True)
+            (skill / "SKILL.md").write_text(f"# {name} {label}\n", encoding="utf-8")
+        self._git("add", "-A")
+        self._git("commit", "--quiet", "--no-verify", "-m", label)
+        return self._git("rev-parse", "HEAD")
+
+    def _install(self, *flags, skill_refs=None):
+        """Run the installer in-process, with GitHub's URL answered by a local repository."""
+        import contextlib
+        import io
+
+        installer = load_installer()
+        root = self.tmp / "repo"
+        (root / "compat").mkdir(parents=True, exist_ok=True)
+        lock = lock_for(self.SOURCE, ("alpha", "beta"),
+                        path_template="skills/{name}/SKILL.md")
+        (root / "skills-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        pin = {"source": self.SOURCE, "ref": getattr(self, "pinned", "a" * 40)}
+        if skill_refs is not None:
+            pin["skill_refs"] = skill_refs
+        installer.ROOT = root
+        installer.PIN_FILE = root / "compat" / "ecosystem-pin.json"
+        installer.PIN_FILE.write_text(json.dumps(pin), encoding="utf-8")
+        fetched, real_checkout = [], installer.checkout
+
+        def local_checkout(url, dest, ref=None):
+            fetched.append(ref)
+            real_checkout(self.upstream.as_uri(), dest, ref=ref)
+
+        installer.checkout = local_checkout
+        dest, out, err = self.tmp / "installed", io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = installer.main(["--dest", str(dest), *flags])
+        read = {p.parent.name: p.read_text(encoding="utf-8").strip()
+                for p in dest.glob("*/SKILL.md")}
+        return code, read, fetched, out.getvalue(), err.getvalue()
+
+    @unittest.skipUnless(__import__("shutil").which("git"), "git is not on PATH")
+    def test_only_the_named_skill_comes_from_the_later_commit(self):
+        self.upstream = self.tmp / "upstream"
+        self.upstream.mkdir()
+        self._git("init", "--quiet")
+        self._git("config", "uploadpack.allowAnySHA1InWant", "true")
+        self.pinned, newer = self._commit("pinned"), self._commit("repaired")
+        self._commit("tip")
+
+        code, read, fetched, out, err = self._install("--pinned", skill_refs={"beta": newer})
+        self.assertEqual(0, code, err)
+        self.assertEqual({"alpha": "# alpha pinned", "beta": "# beta repaired"}, read)
+        self.assertEqual([self.pinned, newer], fetched)
+        self.assertIn(f"beta @ {newer}", out)
+
+        # An explicit ref, or no flag at all, installs exactly what was asked for.
+        _, read, fetched, *_ = self._install("--ref", self.pinned, skill_refs={"beta": newer})
+        self.assertEqual({"alpha": "# alpha pinned", "beta": "# beta pinned"}, read)
+        self.assertEqual([self.pinned], fetched)
+        _, read, *_ = self._install(skill_refs={"beta": newer})
+        self.assertEqual({"alpha": "# alpha tip", "beta": "# beta tip"}, read)
+
+    def test_a_bad_entry_is_refused_before_anything_is_fetched(self):
+        cases = {
+            "a moving name": {"beta": "main"},
+            "a short commit": {"beta": "abc1234"},
+            "a skill the lock does not name": {"gamma": "b" * 40},
+            "a path instead of a skill": {"../beta": "b" * 40},
+            "not an object": ["beta"],
+        }
+        for label, skill_refs in cases.items():
+            with self.subTest(label):
+                code, read, fetched, _, err = self._install("--pinned", skill_refs=skill_refs)
+                self.assertEqual(2, code, err)
+                self.assertIn("skill_refs", err)
+                self.assertEqual(([], {}), (fetched, read))
+
+    def test_the_committed_entries_are_usable(self):
+        """Each one names a skill the lock installs from the pinned source, at a full commit."""
+        installer = load_installer()
+        source, ref = installer.read_pin()
+        lock = json.loads((REPO / "skills-lock.json").read_text(encoding="utf-8"))
+        for name, commit in installer.read_skill_refs(lock=lock).items():
+            with self.subTest(skill=name):
+                self.assertEqual(source, lock["skills"][name]["source"])
+                self.assertRegex(commit, r"\A[0-9a-f]{40}\Z")
+                self.assertNotEqual(ref, commit, "an entry equal to the pin does nothing")
+
+
 class KnownDriftTests(unittest.TestCase):
     """The drift job must fail on NEW drift, not on drift already recorded.
 

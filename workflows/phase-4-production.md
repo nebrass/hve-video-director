@@ -465,6 +465,8 @@ eyes.
 # Re-run the Step 4.5 $DOCTRINE_SKILL_DIR resolver in this same call — shell state
 # does not cross bash calls.
 # Live path — registered as SEAM_VERIFIER in compat/ecosystem.md; if upstream moves it, edit both.
+grep -q 'x-hyperframes-studio-key' "$DOCTRINE_SKILL_DIR/scripts/seam-gate.mjs" \
+  || echo "WARN: this seam gate is older than the current CLI; its failures may be false" >&2
 node "$DOCTRINE_SKILL_DIR/scripts/seam-gate.mjs" verify --ledger ledger.json --project .
 ```
 
@@ -477,6 +479,12 @@ Read the report per seam rather than only the exit code:
 - **FAIL** — a real seam defect; `SEAM_GATE_REFERENCE` enumerates exactly what the gate measures
   and why each measurement fails. Fix the **ledger row**, re-stamp (Step 4.5), and re-run; never
   hand-patch a stamped tween.
+- **The older-copy warning above** — do not act on a FAIL, or on a gate that cannot start its
+  preview, and edit no row for it (`SEAM_GATE_CLI_SKEW`). With `SOURCE_DIR` bound and the user's
+  consent to the download, run `python3 -B "$SKILL_DIR/scripts/ecosystem.py" --recover` from the
+  source folder, re-resolve `DOCTRINE_SKILL_DIR` and re-run. If the gate then says the preview is
+  not one you started, the CLI is the older half: ask the user to update it. Declined or
+  unavailable: report the boundaries as unverified, neither failed nor passed.
 - **WARN** — most often a speed mismatch. Judge it against the beat, but never silence it by
   editing the ledger to match the measurement.
 - **`0 seams`** — not a pass. It means nothing was ledgerable; say so explicitly at the checkpoint.

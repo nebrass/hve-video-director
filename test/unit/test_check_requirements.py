@@ -726,7 +726,15 @@ fi''')
         _, checks = self.json_checks()
         self.assertIn("does not match", checks["hyperframes-references"]["detail"])
         pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))
-        marker.write_text(pin["ref"])
+        if pin.get("skill_refs"):
+            # A set restored before a skill moved to a later commit still holds the old copy.
+            marker.write_text(pin["ref"])
+            _, checks = self.json_checks()
+            self.assertEqual(checks["hyperframes-references"]["state"], "degraded")
+            self.assertIn("move it aside", checks["hyperframes-references"]["detail"])
+        current = "\n".join([pin["ref"], *(f"{name} {ref}" for name, ref
+                                           in sorted(pin.get("skill_refs", {}).items()))])
+        marker.write_text(current + "\n")
         _, checks = self.json_checks()
         self.assertEqual(checks["hyperframes-references"]["state"], "ready")
         self.assertIn(".hve-ecosystem", checks["hyperframes-skill"]["detail"])
@@ -735,7 +743,7 @@ fi''')
                                  cwd=self.sandbox, text=True, capture_output=True)
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn("Refusing to replace", refused.stderr)
-        self.assertEqual(marker.read_text(), pin["ref"])
+        self.assertEqual(marker.read_text(), current + "\n")
 
     def test_wsl_reports_never_contact_docker_daemon(self):
         self.install_required_shims()
