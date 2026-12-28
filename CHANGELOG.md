@@ -59,6 +59,8 @@ working ecosystem installable again and makes the next upstream move visible wit
 
 ### Changed
 
+- Cycles shots on NVIDIA GPUs denoise on the GPU instead of the CPU, which had taken most of each frame's
+  time. Other backends are unchanged.
 - The `ecosystem-tests` CI job now installs the pinned commit instead of upstream's default branch,
   so an upstream change cannot turn an unrelated pull request red. Tracking the default branch moved
   to the nightly job above.

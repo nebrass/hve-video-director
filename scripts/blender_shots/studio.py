@@ -97,6 +97,9 @@ def configure(bpy, scene, spec):
     if not wanted or not prefs.has_active_device():
         raise ValueError("requested accelerator not available; refusing CPU substitution")
     scene.cycles.device = "GPU"
+    # Blender denoises on the CPU by default, which can take longer than the render. Verified on NVIDIA only.
+    if backend in ("OPTIX", "CUDA") and hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = True
     return [d.name for d in prefs.devices if d.use]
 
 
