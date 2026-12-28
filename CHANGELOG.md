@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repaired both. It needs HyperFrames CLI 0.10.11 or later. A `.hve-ecosystem/` restored by 0.5.0 or
   earlier no longer matches: move it aside and accept "Restore pinned companions" again. Phase 4
   warns when a globally installed copy is still the older one.
+- The CI check of the pinned GSAP hash no longer reports a refused download as a version that does
+  not exist. When jsDelivr answers with anything other than the file or a 404, the check reads the
+  same file from unpkg. A missing version and a wrong hash still fail. The logic moved from the
+  workflow into `test/verify_gsap_sri.py`, with offline tests.
 
 ## [0.5.0] - 2026-12-28
 
