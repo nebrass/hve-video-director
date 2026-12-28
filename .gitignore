@@ -50,6 +50,7 @@ test/*
 !test/preview_evidence.py
 !test/preview_blender.py
 !test/pin_blender.py
+!test/verify_film_checks.py
 !test/unit/
 test/unit/__pycache__/
 

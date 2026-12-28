@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   earlier no longer matches: move it aside and accept "Restore pinned companions" again. Phase 4
   warns when a globally installed copy is still the older one.
 
+### Added
+
+- **Live check of the companion scripts** — CI now runs the pinned transition check, animation map
+  and stamping script against a real HyperFrames CLI, on a small film with video clips. Pushes use
+  the recorded version and a nightly run uses the newest release, so the next incompatible release
+  shows up within a day. Until now CI only checked that those scripts existed.
+
 ## [0.5.0] - 2026-12-28
 
 > **On first run, accept "Restore pinned companions" when setup offers it.** This skill builds scenes
