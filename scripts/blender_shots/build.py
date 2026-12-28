@@ -92,10 +92,6 @@ def build(spec):
                 for x in (-1.75, 0, 1.75):
                     solid("Replica", (x, 0, .25), (1.24, 1.54, .36), ink, parent=plane)
                     solid("Core", (x, 0, .45), (.86, .95, .06), copper if x == 0 else accent, parent=plane)
-            if spec["preset"] == "fly-through":
-                for side in (-1, 1):
-                    for y in (-9, -6, -3):
-                        solid("Portal", (side*4.9, y, 2.5), (.35, .55, 11), alloy, subject=False)
         else:
             hit = spec["preset"] == "request-hit"
             stations = [(-3, 0), (-1, 0), (1, 0), (3, 0)]
@@ -116,6 +112,15 @@ def build(spec):
     return scene, parts
 
 
+def portals(scene, spec):
+    alloy = bpy.data.materials["Titanium"]
+    floor, top = -2.1, camera.ceiling(scene)
+    for left, right, heading in list(camera.corridor(bpy, scene, spec)):
+        for at in (left, right):
+            post = solid("Portal", (at.x, at.y, (floor+top) / 2), (.35, .55, top - floor), alloy, subject=False)
+            post.rotation_euler.z = heading
+
+
 def main(folder):
     request = read(folder / "request.json")
     if bpy.app.version_cycle != "release":
@@ -129,6 +134,8 @@ def main(folder):
     for margin in (1, 1.25, 1.6, 2.1):
         scene, parts = build(spec)
         camera.animate(bpy, scene, parts, spec, margin, request["action"] == "intrusion")
+        if spec["preset"] == "fly-through":
+            portals(scene, spec)
         checked = studio.audit(bpy, scene, spec)
         if checked["passed"] or request["action"] == "intrusion":
             break

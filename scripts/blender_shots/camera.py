@@ -1,6 +1,6 @@
 """DisturbedMediaGroup rig, framing and stagger adaptations. See compat/blender."""
 
-from math import radians
+from math import cos, radians, sin
 
 
 def distance(width, height, lens, aspect, safe):
@@ -45,11 +45,13 @@ def animate(bpy, scene, parts, spec, margin=1, intrusion=False):
     turn = radians(7 if panel else 23) if spec["move"] in ("arc", "exploded", "flight") else 0
     slide = 0.42 if spec["move"] == "parallax" else 0
     # Blender's native key insertion uses the active action slot, including on camera data.
-    for t in (0, .45, .86, 1):
-        frame = start + round(span * t)
-        remain = 1 - min(t / .86, 1)
+    # After the move lands, a 2% drift carries the reading hold through the outgoing handle.
+    for t in (0, .45, .86, None):
+        frame = spec["frames"] if t is None else start + round(span * t)
+        remain = 0 if t is None else 1 - t / .86
+        drift = 0 if t is None else .02
         key(pivot, "rotation_euler", frame, (tilt, 0, -turn * remain))
-        key(dolly, "location", frame, (slide * remain, -d * (1 + remain * (.65 if spec["move"] == "flight" else .18)), 0))
+        key(dolly, "location", frame, (slide * remain, -d * (1 + drift + remain * (.65 if spec["move"] == "flight" else .18)), 0))
         key(cam.data, "lens", frame, lens - 3 * remain)
     if intrusion:
         key(dolly, "location", start + round(span * .45), (-d * .6, -d, 0))
@@ -62,3 +64,36 @@ def animate(bpy, scene, parts, spec, margin=1, intrusion=False):
             key(part, "location", at, base)
             key(part, "location", at + max(1, round(span * .44)), target)
     return d
+
+
+def corridor(bpy, scene, spec):
+    """Two portals the camera crosses and two it stops short of, as (left, right, heading) posts.
+
+    Each post stands outside every sightline to the subject, so a portal never hides it.
+    """
+    from mathutils import Vector
+    first, end = 1 + spec["offset"], spec["motion_frames"]
+    views, places = [], {}
+    crossings = [first + round((end - first) * t) for t in (.25, .55)]
+    for n in sorted({*crossings, *(first + round((end - first) * i / 24) for i in range(25)), spec["frames"]}):
+        scene.frame_set(n)
+        graph = bpy.context.evaluated_depsgraph_get()
+        eye = scene.camera.evaluated_get(graph).matrix_world.translation.copy()
+        corners = [o.evaluated_get(graph).matrix_world @ Vector(v)
+                   for o in scene.objects if o.get("subject") for v in o.bound_box]
+        places[n] = eye, scene.camera.parent.parent.evaluated_get(graph).rotation_euler.z
+        views.append((eye, corners))
+    rest = places[spec["frames"]][0]
+    for center, heading in [places[n] for n in crossings] + [(rest * t, 0) for t in (.62, .4)]:
+        across, ahead = Vector((cos(heading), sin(heading), 0)), Vector((-sin(heading), cos(heading), 0))
+        reach = [0]
+        for eye, corners in views:
+            gap = (center - eye).dot(ahead)
+            if gap > 0:
+                reach += [(eye + (c - eye) * (gap / (c - eye).dot(ahead)) - center).dot(across) for c in corners]
+        yield center + across * (min(reach) - .8), center + across * (max(reach) + .8), heading
+
+
+def ceiling(scene):
+    scene.frame_set(1)
+    return scene.camera.matrix_world.translation.z + 3
