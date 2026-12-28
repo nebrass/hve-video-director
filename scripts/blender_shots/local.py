@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 from capture_screen import validate_clip_contract
@@ -59,31 +60,44 @@ def invoke(executable, folder, request, timeout):
     env.update(BLENDER_USER_CONFIG=str(folder / "config"), PYTHONDONTWRITEBYTECODE="1")
     with tempfile.TemporaryFile() as log:
         deadline = time.monotonic() + timeout
-        with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
-                              stdout=log, stderr=subprocess.STDOUT) as result:
-            try:
-                while result.poll() is None:
-                    require(not (folder / "cancelled").exists(), "render cancelled")
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise subprocess.TimeoutExpired(["Blender"], timeout)
-                    try:
-                        result.wait(timeout=min(.5, remaining))
-                    except subprocess.TimeoutExpired:
-                        pass
-            finally:
-                if result.poll() is None:
-                    result.kill()
-                    result.wait()
-        log.seek(0)
-        fallback = any(b"falling back to cpu" in line.lower() for line in log)
+        try:
+            with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.DEVNULL, env=env,
+                                  stdout=log, stderr=subprocess.STDOUT) as result:
+                try:
+                    while result.poll() is None:
+                        require(not (folder / "cancelled").exists(), "render cancelled")
+                        left = deadline - time.monotonic()
+                        if left <= 0:
+                            raise subprocess.TimeoutExpired(["Blender"], timeout)
+                        try:
+                            result.wait(timeout=min(.5, left))
+                        except subprocess.TimeoutExpired:
+                            pass
+                finally:
+                    if result.poll() is None:
+                        result.kill()
+                        result.wait()
+        finally:
+            # Also after a timeout: a retry cannot see this log, so leave it nothing to reuse.
+            log.seek(0)
+            fallback = any(b"falling back to cpu" in line.lower() for line in log)
+            if fallback:
+                response.unlink(missing_ok=True)
+                for n in request.get("numbers", []):
+                    (folder / f"{n:06}.png").unlink(missing_ok=True)
+    require(not fallback, "Blender reported CPU fallback")
     require(result.returncode == 0 and response.is_file(),
             f"Blender exited {result.returncode} without verified output")
-    require(not fallback, "Blender reported CPU fallback")
     return read(response)
 
 
-def probe(explicit=None, *, pin=None, offline=False):
+def remaining(deadline):
+    left = deadline - time.monotonic()
+    require(left > 0, "runtime exhausted")
+    return left
+
+
+def probe(explicit=None, *, pin=None, offline=False, deadline=None):
     reports = []
     official = None
     if not (offline or explicit or pin):
@@ -92,9 +106,10 @@ def probe(explicit=None, *, pin=None, offline=False):
         except (OSError, ValueError):
             pass
     for executable in candidates(explicit):
+        limit = 30 if deadline is None else min(30, remaining(deadline))
         with tempfile.TemporaryDirectory() as tmp:
             try:
-                data = invoke(executable, Path(tmp), {"action": "probe"}, 30)
+                data = invoke(executable, Path(tmp), {"action": "probe"}, limit)
                 require(data.get("blender") is True, "not Blender")
                 reports.append(dict(data, path=str(executable)))
             except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -173,6 +188,7 @@ def validate_audit(report, spec):
 
 def execute(executable, folder, spec, seconds, *, sample=False):
     """Resume intact frames from the same immutable cache, never just by filename."""
+    deadline = time.monotonic() + seconds
     validate_spec(spec)
     wanted = [max(1, spec["frames"] // 2)] if sample else list(range(1, spec["frames"] + 1))
     index = folder / "frames.json"
@@ -185,9 +201,12 @@ def execute(executable, folder, spec, seconds, *, sample=False):
         hashes.pop(str(n), None)
         path.unlink(missing_ok=True)
         missing.append(n)
+    if sample and not (folder / "response.json").is_file():
+        missing = wanted  # The cached frame has no timing without its report.
     if missing or not (folder / "response.json").is_file():
         try:
-            report = invoke(executable, folder, {"action": "render", "spec": spec, "numbers": missing}, seconds)
+            report = invoke(executable, folder, {"action": "render", "spec": spec, "numbers": missing},
+                            remaining(deadline))
         finally:
             for n in missing:
                 path = folder / f"{n:06}.png"
@@ -200,7 +219,43 @@ def execute(executable, folder, spec, seconds, *, sample=False):
     return report
 
 
-def publish(project, sid, stage, task, folder, report):
+@contextmanager
+def restoring(paths, folder):
+    """Put earlier files back if publication fails; keep a backup that cannot be restored."""
+    backups = {}
+    try:
+        for path in paths:
+            if path.exists():
+                backups[path] = folder / f"previous-{uuid.uuid4().hex}{path.suffix}"
+                shutil.copy2(path, backups[path])
+    except BaseException:
+        for backup in backups.values():
+            backup.unlink(missing_ok=True)
+        raise
+    try:
+        yield
+    except BaseException as error:
+        failures = []
+        for path in paths:
+            try:
+                if path in backups:
+                    os.replace(backups[path], path)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError as failure:
+                failures.append(f"{failure}; previous copy: {backups.get(path, 'none')}")
+        if failures:
+            raise RuntimeError("publication and rollback failed: " + "; ".join(failures)) from error
+        raise
+    for backup in backups.values():
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError:
+            pass  # Already published; a leftover private copy is harmless.
+
+
+def publish(project, sid, stage, task, folder, report, *, deadline=None):
+    deadline = deadline or time.monotonic() + task["seconds"]
     validate_audit(report, task["spec"])
     dest = media(project, sid, stage, task)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -209,8 +264,8 @@ def publish(project, sid, stage, task, folder, report):
         candidate = Path(tmp) / "verified.mp4"
         spec = task["spec"]
         cmd = sequence_command(folder, candidate, spec["fps"], task["count"])
-        subprocess.run(cmd, timeout=task["seconds"], check=True, capture_output=True)
-        data = validate_clip_contract(candidate, task["count"] / 30)["streams"][0]
+        subprocess.run(cmd, timeout=remaining(deadline), check=True, capture_output=True)
+        data = validate_clip_contract(candidate, task["count"] / 30, timeout=remaining(deadline))["streams"][0]
         require((data["width"], data["height"], int(data["nb_read_frames"]), data["color_space"]) ==
                 (spec["width"], spec["height"], task["count"], "bt709"), "wrong delivery format")
         seal = {"key": task["key"], "attempt": task["attempt"], "media": checksum(candidate),
@@ -218,15 +273,19 @@ def publish(project, sid, stage, task, folder, report):
         with locked(project):
             check_attempt(project, sid, stage, task)
             releases.remember(project, report["version"])
-            os.replace(candidate, dest)
-            write(state / "accepted.json", seal)
-            (state / "pending.json").unlink()
+            with restoring((dest, state / "accepted.json"), state):
+                os.replace(candidate, dest)
+                write(state / "accepted.json", seal)
+                (state / "pending.json").unlink()
     return seal
 
 
 def render(project, sid, stage, explicit, sample, *, offline=False):
     task = current_job(project, sid, stage)
-    selection = probe(explicit, pin=releases.pinned(project), offline=offline)
+    start = time.monotonic()
+    deadline = start + task["seconds"]
+    selection = probe(explicit, pin=releases.pinned(project), offline=offline, deadline=deadline)
+    remaining(deadline)
     info = selection["selected"]
     require(info, selection["reason"])
     executable = Path(info["path"])
@@ -236,8 +295,7 @@ def render(project, sid, stage, explicit, sample, *, offline=False):
     cache = own(folder, identity([task["key"], info, str(executable), sample]))
     cache.mkdir(parents=True, exist_ok=True)
     with locked(cache):
-        start = time.monotonic()
-        report = execute(executable, cache, task["spec"], task["seconds"], sample=sample)
+        report = execute(executable, cache, task["spec"], remaining(deadline), sample=sample)
         require(report["version"] == info["version"], "Blender changed after discovery")
         if sample:
             with locked(project):
@@ -245,5 +303,5 @@ def render(project, sid, stage, explicit, sample, *, offline=False):
                 releases.remember(project, report["version"])
             return {"selection": selection["reason"], "sample_seconds": report["frame_seconds"][0], "elapsed": time.monotonic()-start,
                     "configured": report["configured"], "active": report["active"], "version": report["version"]}
-        seal = publish(project, sid, stage, task, cache, report)
+        seal = publish(project, sid, stage, task, cache, report, deadline=deadline)
         return dict(seal, selection=selection["reason"], blend=str(cache / "shot.blend"), elapsed=time.monotonic()-start)
