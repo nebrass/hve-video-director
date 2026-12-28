@@ -300,9 +300,11 @@ it in a fenced command today.
 ## CLI surface
 
 Package: [`hyperframes`](https://www.npmjs.com/package/hyperframes) — invoked as `npx hyperframes
-<command>`, no local install required. **Version tested against:** `cli.version` in
-`compat/ecosystem-pin.json` (see yours with `npx --no-install hyperframes --version`). Treat the
-version as a *record*, not a branch condition — see Behavior probes.
+<command>`, which runs the copy in the film's folder when there is one and the installed CLI
+otherwise. **Version tested against:** `cli.version` in `compat/ecosystem-pin.json` (see yours with
+`npx --no-install hyperframes --version`). A new film can be given that version
+(`scripts/ecosystem.py --film-cli`); nothing requires it. Treat the version as a *record*, not a
+branch condition — see Behavior probes.
 
 | Command | Purpose | Flags we rely on | Notes |
 |---|---|---|---|
@@ -917,6 +919,12 @@ file records the CLI the pinned set was last run with on a real film, and
 transition, through `SEAM_STAMP`, `SEAM_VERIFIER`, `CHECK_GATE` and `ANIMATION_MAP`. The
 `film-checks` job does that on every push, and nightly with the newest CLI. When the nightly run
 fails, find the release that caused it with `--cli <version>` before changing a pin.
+
+`SKILL.md` offers each new film its own copy of that version, so an upstream release cannot change a
+film halfway through. The copy has to be in the film's folder: the companion scripts start
+`npx hyperframes` themselves, and no version written in a workflow command would reach them. This
+buys time and nothing more. The pinned companions are retired upstream, and moving to their
+replacements is the way out.
 
 **Known drift.** The pin file's `known_drift` lists the upstream changes a person has already
 looked at and not yet migrated: skills upstream retired and files it removed from a surviving

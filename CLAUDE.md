@@ -237,6 +237,9 @@ JSON stdin; Node is an existing platform prerequisite, not a new package. None i
 its consented companion fix calls `scripts/ecosystem.py --recover`, which uses the existing
 pinned installer in a new source-local `.hve-ecosystem/`. This trusted companion override
 takes precedence over shadowing globals; it never changes the director search order or CI pins.)
+`scripts/ecosystem.py --film-cli` installs `cli.version` from `compat/ecosystem-pin.json` into a
+**new** film's folder after consent; `npx hyperframes` and the companion scripts then run that copy.
+It is never a prerequisite, never touches an existing film, and that JSON value is its only owner.
 
 ```bash
 # Voiceover-section assembly — used by both audio paths, whoever synthesized the

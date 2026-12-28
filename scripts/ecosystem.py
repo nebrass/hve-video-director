@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check registry paths in runtime order or install a fresh, project-only pin."""
+"""Check registry paths in runtime order, or install a pinned companion set or film CLI."""
 
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,15 +89,53 @@ def recover():
         print(f"{LOCAL}: {result}")
 
 
+def film_cli(film):
+    """Install the recorded CLI into a new film's folder, where every `npx hyperframes` finds it."""
+    pin = json.loads((ROOT / "compat/ecosystem-pin.json").read_text(encoding="utf-8"))["cli"]
+    wanted = f"{pin['package']}@{pin['version']}"
+    package = Path("node_modules") / pin["package"] / "package.json"
+
+    def installed(folder):
+        try:
+            return json.loads((folder / package).read_text(encoding="utf-8"))["version"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+    if not film.is_dir():
+        sys.exit(f"{film} is not a film folder.")
+    if installed(film) == pin["version"]:
+        print(f"ready: {film} already has {wanted}")
+        return
+    if any((film / name).exists() for name in ("package.json", "package-lock.json", "node_modules")):
+        sys.exit(f"{film} already has its own npm packages, so it was left unchanged.")
+    npm = shutil.which("npm")
+    if not npm:
+        sys.exit(f"npm was not found, so {film} was left unchanged.")
+    with tempfile.TemporaryDirectory(dir=film) as tmp:
+        new = Path(tmp)
+        (new / "package.json").write_text('{"private": true}\n', encoding="utf-8")
+        done = subprocess.run([npm, "install", "--prefix", str(new), "--save-exact", "--ignore-scripts",
+                               "--no-audit", "--no-fund", wanted], cwd=new)
+        if done.returncode or installed(new) != pin["version"]:
+            sys.exit(f"npm did not install {wanted}, so {film} was left unchanged.")
+        for item in list(new.iterdir()):
+            item.rename(film / item.name)
+    print(f"ready: `npx hyperframes` in {film} now runs {pin['version']}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--homes", nargs="+", type=Path, help="canonical homes in search order")
     action.add_argument("--verify-project", type=Path, help="verify a project companion marker before use")
     action.add_argument("--recover", action="store_true", help="download the pin into a new .hve-ecosystem")
+    action.add_argument("--film-cli", type=Path, metavar="FILM",
+                        help="install the recorded HyperFrames CLI into a new film's folder")
     args = parser.parse_args()
     if args.recover:
         recover()
+    elif args.film_cli:
+        film_cli(args.film_cli.resolve())
     elif args.verify_project:
         if not project_pin_matches(args.verify_project / LOCAL):
             sys.exit(f"Project companions do not match the verified pin. Inspect {LOCAL}, move it "

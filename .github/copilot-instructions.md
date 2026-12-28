@@ -22,6 +22,8 @@ Its caption view is read-only, not an approval. Only phase stamps
 carry evidence bindings; never change brief consent, worker packets or legacy prerequisites.
 `scripts/ecosystem.py` checks registry files in runtime order. The consented companion fix
 uses the existing pinned installer in a new source-local `.hve-ecosystem/`, never global skills.
+Its `--film-cli` puts the recorded CLI (`cli.version` in `compat/ecosystem-pin.json`) into a new
+film's folder after consent. It is optional and never touches an existing film.
 
 Phase 0 focuses on that feature/product; Phase 1 preserves the requested coverage rather than
 forcing a generic tour. Store original request/source provenance as single-line JSON strings

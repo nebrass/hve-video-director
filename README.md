@@ -170,7 +170,7 @@ less check_requirements.sh && bash check_requirements.sh --plan
 | Node.js 22.12+ with full ICU | Yes | [nodejs.org](https://nodejs.org) — the existing platform dependency also runs `scripts/language_tools.mjs` for canonical locales and Unicode word/grapheme segmentation; no extra package |
 | Python 3.10+ | Yes | [python.org](https://python.org) |
 | ffmpeg | Yes | `brew install ffmpeg` / `apt install ffmpeg` |
-| HyperFrames CLI | Yes | `npm install --global hyperframes` (the checker never fetches it during report modes) |
+| HyperFrames CLI | Yes | `npm install --global hyperframes` (the checker never fetches it during report modes). Setup also offers each new film its own copy of the tested version |
 | HyperFrames companion skills | Phases 1, 3–5 | [Check references and restore the verified set](#required-skills) from a complete director checkout |
 | `chrome-headless-shell` | Yes | Used by `npx hyperframes render` for frame capture. System Chrome causes 120s render hangs. Install once: `npx puppeteer browsers install chrome-headless-shell` (one-time, ~170MB, cached). Verify with `npx hyperframes doctor`. |
 | Chrome DevTools MCP | For web capture | Required only when the storyboard requests web screenshots/screencasts — including replaying a user-recorded browse flow. Configure it in the active agent; capability names are resolved per runtime. For an already-authenticated tab, use Chrome 144+ remote debugging plus MCP `--autoConnect` (preferred), or the documented dedicated-profile `--browser-url` fallback. |
@@ -895,7 +895,7 @@ the one public download below. The harness verifies the pin before loading it.
 scratch=$(mktemp -d)
 # Only if the CLI is missing: install locally, not into global skills.
 if ! command -v hyperframes >/dev/null; then
-  npm install --prefix "$scratch/tools" --no-audit --no-fund --ignore-scripts hyperframes@0.10.78
+  npm install --prefix "$scratch/tools" --no-audit --no-fund --ignore-scripts "$(python3 -c 'import json; print("hyperframes@" + json.load(open("compat/ecosystem-pin.json"))["cli"]["version"])')"
   export PATH="$scratch/tools/node_modules/.bin:$PATH"
 fi
 url=$(python3 -c 'import json; p=json.load(open("gsap-pin.json")); print(p["url"].format(**p))')
