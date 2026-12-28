@@ -19,7 +19,7 @@ def main():
         "linux-x64.tar.xz", "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.zip", "windows-arm64.zip"))
     for name in ("enable", "decline", "approve"):
         actions.add_parser(name).add_argument("--confirmed", action="store_true", required=True)
-    for name in ("probe", "render", "sample", "check", "export", "import"):
+    for name in ("probe", "render", "sample", "check", "export", "import", "retire"):
         cmd = actions.add_parser(name)
         if name != "probe":
             cmd.add_argument("shot")
@@ -29,6 +29,9 @@ def main():
             cmd.add_argument("--resume", action="store_true")
         elif name == "import":
             cmd.add_argument("archive", type=Path)
+        elif name == "retire":
+            cmd.add_argument("identifier")
+            cmd.add_argument("--confirmed-stopped", action="store_true", required=True)
         elif name != "check":
             cmd.add_argument("--blender")
             cmd.add_argument("--offline", action="store_true", help="skip public release metadata")
@@ -39,6 +42,9 @@ def main():
         choice = "enabled" if args.action == "enable" else "declined"
         decide(project, choice)
         return {"choice": choice}
+    if args.action == "retire":
+        from blender_shots.jobs import retire
+        return retire(project, args.shot, args.stage, args.identifier)
     require(decision(project)["choice"] in ("enabled", "approved"), "Blender not enabled")
     from blender_shots import releases
     from blender_shots.local import bound, current_job, probe, render

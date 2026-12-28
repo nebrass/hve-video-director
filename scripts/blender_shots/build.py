@@ -127,6 +127,7 @@ def main(folder):
         raise ValueError("pre-release Blender is not supported")
     if request["action"] == "probe":
         write(folder / "response.json", {"version": bpy.app.version_string, "cycles": studio.devices(bpy),
+                                        "build": bpy.app.build_hash.decode("ascii"),
                                         "cycle": bpy.app.version_cycle,
                                         "blender": True, "activity": "enumerated"})
         return

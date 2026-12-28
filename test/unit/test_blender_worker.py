@@ -2,27 +2,29 @@
 
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 import zlib
 
 from test_blender_shots import ROOT, ShotCase, c
-from blender_shots import jobs
+from blender_shots import jobs, local
 
 
 def synthetic_probe(executable, *, pin=None, offline=False):
     return {"selected": {"path": "unused", "version": pin or "5.2.0"}, "reason": "synthetic"}
 
 
-def synthetic_execute(executable, folder, spec, seconds):
+def synthetic_execute(executable, folder, spec, seconds, *, sample=False):
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
@@ -36,7 +38,7 @@ def synthetic_execute(executable, folder, spec, seconds):
         hashes[str(i)] = c.checksum(p)
         samples.append(dict(frame=i, bounds=[.2, .2, .8, .8], camera=[0, i, 0], lens=40+i))
     report = dict(version="5.2.0", passed=True, reopened=True, failures=[], samples=samples,
-                  backend=spec["backend"])
+                  backend=spec["backend"], frame_seconds=[.5], configured=["CPU"], active="unknown")
     c.write(folder / "response.json", report)
     c.write(folder / "frames.json", hashes)
     (folder / "shot.blend").write_bytes(b"BLENDER synthetic fixture")
@@ -132,6 +134,128 @@ class WorkerTests(ShotCase):
         with patch.object(jobs, "probe", synthetic_probe), patch.object(jobs, "execute", synthetic_execute):
             with self.assertRaisesRegex(ValueError, "changed during execution"):
                 jobs.work(self.root, self.identifier, None, 60)
+
+    def work(self, execute=synthetic_execute, probe=synthetic_probe, **options):
+        with patch.object(jobs, "probe", probe), patch.object(jobs, "execute", execute):
+            return jobs.work(self.root, self.identifier, None, 60, **options)
+
+    def test_transferred_attempt_is_exclusive_until_retired(self):
+        pending = c.directory(self.project, "layers", "draft") / "pending.json"
+        before = pending.read_bytes()
+        with self.assertRaisesRegex(ValueError, "retire"):
+            local.begin(self.project, "layers", "draft")
+        with self.assertRaises(ValueError):
+            jobs.export(self.project, "layers", "draft")
+        self.assertEqual(pending.read_bytes(), before)
+        with self.assertRaises(ValueError):
+            jobs.retire(self.project, "layers", "draft", "0" * 32)
+        unconfirmed = subprocess.run(self.cli + ["retire", "layers", "--stage", "draft", self.identifier],
+                                     capture_output=True)
+        self.assertEqual(unconfirmed.returncode, 2)
+        self.assertTrue(pending.exists())
+        self.command("retire", "layers", "--stage", "draft", self.identifier, "--confirmed-stopped")
+        self.assertEqual((pending.parent / f"retired-{self.identifier}.json").read_bytes(), before)
+        self.assertNotEqual(jobs.export(self.project, "layers", "draft")["id"], self.identifier)
+
+    def test_local_attempt_is_not_exported_as_a_transfer(self):
+        jobs.retire(self.project, "layers", "draft", self.identifier)
+        local.begin(self.project, "layers", "draft")
+        local.begin(self.project, "layers", "draft")
+        with self.assertRaisesRegex(ValueError, "never transferred"):
+            jobs.export(self.project, "layers", "draft", retry=True)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_spool_is_private_despite_a_permissive_umask(self):
+        spool = self.root / "new" / "spool"
+        previous = os.umask(0o022)
+        try:
+            jobs.receive(spool, self.data, 60)
+        finally:
+            os.umask(previous)
+        self.assertEqual((spool / self.identifier).stat().st_mode & 0o777, 0o700)
+        (spool / self.identifier).chmod(0o755)
+        with self.assertRaisesRegex(ValueError, "open to other users"):
+            jobs.receive(spool, self.data, 60)
+
+    def test_dead_worker_is_recovered_only_when_confirmed(self):
+        jobs.receive(self.root, self.data, 60)
+        folder = self.root / self.identifier
+        c.write(folder / "state.json", {"state": "running", "remaining": 60, "started": time.time()})
+        self.assertEqual(jobs.cancel(self.root, self.identifier)["state"], "cancelling")
+        with self.assertRaises(ValueError):
+            jobs.cleanup(self.root, self.identifier)
+        with c.locked(folder / "execution"), self.assertRaises(OSError):
+            jobs.cancel(self.root, self.identifier, stopped=True)
+        self.assertEqual(jobs.cancel(self.root, self.identifier, stopped=True)["state"], "cancelled")
+        self.assertEqual(jobs.cleanup(self.root, self.identifier)["state"], "cleaned")
+
+    def test_resume_refuses_another_build_of_the_same_release(self):
+        def probe(build):
+            return lambda *_, **__: {"selected": {"path": "x", "version": "5.2.0", "build": build}, "reason": ""}
+
+        jobs.receive(self.root, self.data, 60)
+        with self.assertRaises(TimeoutError):
+            self.work(Mock(side_effect=TimeoutError), probe("aaa"))
+        execute = Mock()
+        with self.assertRaisesRegex(ValueError, "build changed"):
+            self.work(execute, probe("bbb"), resume=True)
+        execute.assert_not_called()
+        self.assertEqual(self.work(probe=probe("aaa"), resume=True)["state"], "done")
+
+    def test_cache_scan_honours_cancellation_and_the_deadline(self):
+        folder = self.root / "job"
+        folder.mkdir()
+        with patch.object(local, "invoke") as invoke:
+            with self.assertRaisesRegex(ValueError, "exhausted"):
+                local.execute("unused", folder, self.data["spec"], 0)
+            (folder / "cancelled").touch()
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                local.execute("unused", folder, self.data["spec"], 60)
+            invoke.assert_not_called()
+
+    def test_terminal_state_survives_a_concurrent_command(self):
+        jobs.receive(self.root, self.data, 60)
+        held, waiting = threading.Event(), []
+
+        def hold():
+            with c.locked(self.root / self.identifier):
+                held.set()
+                time.sleep(.3)
+
+        def execute(*args, **options):
+            waiting.append(threading.Thread(target=hold))
+            waiting[0].start()
+            held.wait(5)
+            return synthetic_execute(*args, **options)
+
+        self.assertEqual(self.work(execute)["state"], "done")
+        waiting[0].join()
+
+    def test_audit_allowance_follows_the_shot_length(self):
+        spec = self.data["spec"]
+        self.assertLess(jobs.largest("response.json", spec), 1_000_000)
+        self.assertEqual(jobs.largest("response.json", dict(spec, frames=36000)), 128_000_000)
+        jobs.receive(self.root, self.data, 60)
+        self.work()
+        report = self.root / self.identifier / "response.json"
+        c.write(report, dict(c.read(report), padding="x" * 1_000_000))
+        bundle = io.BytesIO()
+        jobs.collect(self.root, self.identifier, bundle)
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "oversized"):
+            jobs.verify_bundle(self.data, bundle, Path(folder))
+
+    def test_sample_reports_cost_and_spends_the_same_budget(self):
+        jobs.receive(self.root, self.data, 60)
+
+        def execute(*args, sample, **options):
+            self.assertTrue(sample)
+            time.sleep(.05)
+            return synthetic_execute(*args, **options)
+
+        result = self.work(execute, sample=True)
+        self.assertEqual((result["state"], result["sample_seconds"], result["configured"]), ("ready", .5, ["CPU"]))
+        self.assertLessEqual(result["remaining"], 59.96)
+        self.assertEqual(self.work()["state"], "done")
 
 
 def live_roundtrip(binary):
