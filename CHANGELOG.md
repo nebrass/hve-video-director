@@ -7,34 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **Transition check with the current HyperFrames CLI** — the companion set that setup restores
-  carried a seam gate from 2026-10-21. From CLI 0.9.22 it read the page before a video had finished
-  seeking, so correct transitions beside a clip failed: three of the four zooms in the 0.5.0 film.
-  Upstream also reports that from CLI 0.10.59 that copy cannot start for any film. The pin can now
-  take a named skill from a later commit (`skill_refs`), and `motion-doctrine` comes from one that
-  repaired both. It needs HyperFrames CLI 0.10.11 or later. A `.hve-ecosystem/` restored by 0.5.0 or
-  earlier no longer matches: move it aside and accept "Restore pinned companions" again. Phase 4
-  warns when a globally installed copy is still the older one.
-- The CI check of the pinned GSAP hash no longer reports a refused download as a version that does
-  not exist. When jsDelivr answers with anything other than the file or a 404, the check reads the
-  same file from unpkg. A missing version and a wrong hash still fail. The logic moved from the
-  workflow into `test/verify_gsap_sri.py`, with offline tests.
-
-### Added
-
-- **Live check of the companion scripts** — CI now runs the pinned transition check, animation map
-  and stamping script against a real HyperFrames CLI, on a small film with video clips. Pushes use
-  the recorded version and a nightly run uses the newest release, so the next incompatible release
-  shows up within a day. Until now CI only checked that those scripts existed.
-
-- **A fixed HyperFrames version per film** — setup can install the version the companions were tested
-  with inside a new film's folder, so a later HyperFrames update cannot change that film. It asks
-  first, uses about 115 MB, changes nothing globally, and existing films are not touched. The
-  animation map now fetches packages that match the CLI instead of the newest ones. In a folder with
-  its own copy, the setup checker reports that copy, which is the one `npx hyperframes` runs there.
-
 ## [0.5.0] - 2026-12-28
 
 > **On first run, accept "Restore pinned companions" when setup offers it.** This skill builds scenes
@@ -42,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > working set into the current project, changes nothing globally, and is needed once per project.
 > Without it, setup stops if no companions are installed, and scene building can stop at the first
 > missing file if only the current upstream set is.
+
+> **Amended on 2026-12-28.** 0.5.0 first went out with a transition check that could fail correct
+> films. The fix and the checks that keep it fixed (#63 to #66) are now part of it, under the same
+> version number. **If you installed 0.5.0 earlier, install it again.** Your copy is current when its
+> `scripts/ecosystem.py` contains `--film-cli`. A `.hve-ecosystem/` folder restored with the earlier
+> copy no longer matches: move it aside and accept "Restore pinned companions" again.
 
 Blender joins the pipeline as an optional footage producer. When a shot needs real depth, the
 director can propose one, and once you approve that exact shot Blender renders a silent 3D clip
@@ -54,8 +32,8 @@ is installable again: on 2026-10-21 upstream retired twelve of the twenty-five s
 someone pushed, the first signal was a broken install weeks later. This release does not migrate the
 registry. It pins the last commit that works and makes the next upstream move visible within a day.
 
-**Watch it:** the [90-second changelog film](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.mp4) was produced with this
-version, and its 3D shot is the Blender feature at work. Music:
+**Watch it:** the [90-second changelog film](https://github.com/nebrass/hve-video-director/releases/download/v0.5.0/hve-video-director-changelog-v0.5.0.mp4) was produced with
+0.5.0 as first published, and its 3D shot is the Blender feature at work. Music:
 ["Calm Electronic Vibes"](https://freesound.org/people/Matio888/sounds/789279/) by Matio888,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), shortened, equalized and mixed under
 narration.
@@ -102,6 +80,15 @@ narration.
   `--accept-known-drift` take only the recorded retired skills and removed files from the pinned
   commit, so the job fails on drift nobody has recorded yet and not on the 2026-10-21 retirement
   every night.
+- **Live check of the companion scripts** (#65) — CI now runs the pinned transition check, animation map
+  and stamping script against a real HyperFrames CLI, on a small film with video clips. Pushes use
+  the recorded version and a nightly run uses the newest release, so the next incompatible release
+  shows up within a day. Until now CI only checked that those scripts existed.
+- **A fixed HyperFrames version per film** (#66) — setup can install the version the companions were tested
+  with inside a new film's folder, so a later HyperFrames update cannot change that film. It asks
+  first, uses about 115 MB, changes nothing globally, and existing films are not touched. The
+  animation map now fetches packages that match the CLI instead of the newest ones. In a folder with
+  its own copy, the setup checker reports that copy, which is the one `npx hyperframes` runs there.
 
 ### Changed
 
@@ -113,6 +100,20 @@ narration.
   make the suite green.
 - The storyboard key audit recognizes explicit no-capture choices (#56).
 
+### Fixed
+
+- **Transition check with the current HyperFrames CLI** (#64) — the companion set that setup restores
+  carried a seam gate from 2026-10-21. From CLI 0.9.22 it read the page before a video had finished
+  seeking, so correct transitions beside a clip failed: three of the four zooms in the 0.5.0 film.
+  Upstream also reports that from CLI 0.10.59 that copy cannot start for any film. The pin can now
+  take a named skill from a later commit (`skill_refs`), and `motion-doctrine` comes from one that
+  repaired both. It needs HyperFrames CLI 0.10.11 or later. Phase 4 warns when a globally installed
+  copy is still the older one.
+- The CI check of the pinned GSAP hash (#63) no longer reports a refused download as a version that does
+  not exist. When jsDelivr answers with anything other than the file or a 404, the check reads the
+  same file from unpkg. A missing version and a wrong hash still fail. The logic moved from the
+  workflow into `test/verify_gsap_sri.py`, with offline tests.
+
 ### Known limitations
 
 - The registry still targets the pre-retirement layout. At upstream's default branch on 2026-11-17,
@@ -121,7 +122,7 @@ narration.
   `npx skills add heygen-com/hyperframes` and `npx hyperframes skills update` therefore install a set
   this skill cannot resolve. A set restored by the `hyperframes-skill` fix takes precedence for its
   project; a pinned copy placed by hand in a project skill home does not, because the runtime
-  resolvers probe global skill homes first.
+  resolvers probe global skill homes first. #67 is the plan for moving to the current set.
 - Blender rendering has been exercised on Apple Silicon and, by hand in a Google Colab notebook, on
   NVIDIA T4 and L4 GPUs. The SSH route is covered by protocol simulation. No other hosted provider
   and no AMD or Intel GPU has been tested, and there is no automatic cloud route.
@@ -135,6 +136,11 @@ and a draft and final through a measured process target. In a Colab notebook the
 rendered a 210-frame draft and a full-HD final on an L4, both imported and verified on the director.
 The final took 10 minutes. That runtime used paid compute units, by explicit exception: the worker
 guide keeps this route to machines that cost nothing. `example/` was not regenerated or edited.
+
+For the amendment, the full suite ran 640 tests on macOS without failures or skips, and CI passed on
+Linux, native macOS and Windows. The transition check passed on ten CLI versions from 0.10.11 to
+0.10.58 with the changelog film, and on 0.10.79 in CI with a small test film. Versions 0.10.59 to
+0.10.78 were not run.
 
 ## [0.4.2] - 2026-09-25
 
