@@ -50,7 +50,7 @@ pass the **complete** selected map to `approve --confirmed` on JSON stdin. Examp
 {"layers":{"preset":"architecture","move":"exploded","safe_pixels":[96,80,1800,990],"accent":"56dec3","seed":7,"fps":30,"samples":12,"backend":"CPU","devices":[],"seconds":300}}
 ```
 
-`architecture` separates stacked assemblies, `fly-through` travels between portals,
+`architecture` separates stacked assemblies, `fly-through` passes through two portals toward two more,
 `request-hit` and `request-miss` return from cache or visit storage first, `dashboard`
 reveals an illustrative surface. Use `push-in`, `arc`, `parallax`, `flight` or `exploded`
 as the producer move corresponding to the approved intent. Do not make ordinary routing
@@ -74,7 +74,8 @@ device indices from the current probe, not a presumed device zero. CPU and EEVEE
 an empty list. Metal, OptiX, CUDA, HIP and oneAPI use uppercase backend IDs. A configured
 device is not proof of use. Report unknown activity as unknown. EEVEE must render a real
 sample on the target. Compare elapsed setup and measured frame cost against the authorized
-`seconds` limit before rendering. If it will not fit, offer a narrower scope.
+`seconds` limit before rendering. That one limit covers discovery, rendering, encoding and
+validation of an attempt. If it will not fit, offer a narrower scope.
 
 ```bash
 python3 "$TOOL" --project-dir "$PROJECT_DIR" sample layers --stage draft
@@ -101,10 +102,11 @@ the official URL and SHA-256 for an authorized blank Linux notebook. It does not
 install, transfer or launch anything. Respect local-only restrictions; omit this online query.
 
 Read `status --json` → `blender` and use normal `require` and `stamp`. A changed shot or
-missing decision reopens Phase 1, a pending/changed draft Phase 2, and a changed design or
+missing decision, including edited frame prose, reopens Phase 1, a pending/changed draft Phase 2, and a changed design or
 final Phase 3. Reuse unchanged approved shots. With a changed selection revise the board
 and submit the complete remaining set; for full revocation use `decline --confirmed`,
 replace its bindings with the user-approved alternative and revisit the affected checkpoints.
 Never erase state to repair freshness. Failed retakes preserve the previous movie but leave
-the attempt pending. Do not clear markers manually. Recheck retimed seams, research evidence,
+the attempt pending. Frames from a reported CPU fallback are discarded, never resumed.
+Do not clear markers manually. Recheck retimed seams, research evidence,
 subtitle clearance and the decoded film with the existing Phase-4/5 gates.

@@ -136,7 +136,8 @@ def bindings(frames, brief):
         require(3 <= count <= 18000, "shot must contain 3–18000 delivery frames")
         result[sid] = dict(clip=clip, src=frame["src"], frames=count, start=float(start), end=float(end),
                            speed=float(speed), handle=float(handle), canvas=brief["aspect_ratio"].split()[-1],
-                           intent=identity([frame["title"], frame["scene"], extra.get("camera"), extra.get("goal")]))
+                           intent=identity([frame["title"], frame["scene"], frame["narrative"],
+                                            extra.get("camera"), extra.get("goal")]))
     if result and brief.get("product_surface") == "ui" and brief.get("mode") != "tutorial":
         require(any(f["extra"].get("capture") in ("screenshot", "screencast", "screen-recording", "supplied")
                     for f in frames), "Blender illustration cannot satisfy real UI coverage")
